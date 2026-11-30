@@ -1,5 +1,4 @@
-# Domain-specific exception hierarchy for PopulationViability.jl (ADR 0009/0013).
-# Never defines or exports `ConvergenceError` or categorical reserved names.
+# Domain-specific exception hierarchy for PopulationViability.jl.
 
 """
     ViabilityError <: Exception

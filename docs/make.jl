@@ -22,8 +22,7 @@ function tutorial_pages()
     end
 end
 
-reference = Any["Category-theoretic blueprint" => "categorical.md",
-                "API Reference" => ["Count-based and state-space PVA" => "api/count_pva.md",
+reference = Any["API Reference" => ["Count-based and state-space PVA" => "api/count_pva.md",
                                     "Mechanistic stochastic PVA" => "api/mechanistic_pva.md",
                                     "Conservation genetics and extinction vortex" => "api/genetics.md",
                                     "MVP and IUCN Criterion E" => "api/mvp_iucn.md",

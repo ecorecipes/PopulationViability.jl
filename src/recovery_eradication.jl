@@ -607,7 +607,8 @@ end
 Compute the exact Rout et al. (2009/2014) Bayesian posterior probability of eradication
 ``P(\\text{eradicated} \\mid 0^n) = 1 - P_n`` after consecutive zero-detection surveys
 under per-survey detection probability `p_detect` and per-interval natural persistence
-probability `p_persist`, via the exact **FinStoch** HMM filtering recursion:
+probability `p_persist`, via the exact two-state Hidden Markov Model (HMM) filtering
+recursion:
 
 ```math
 P_t = \\frac{s_t (1 - p_{d,t}) P_{t-1}}{1 - s_t p_{d,t} P_{t-1}},

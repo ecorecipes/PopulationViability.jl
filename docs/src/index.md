@@ -49,9 +49,8 @@ eradication stopping rules for the `ecorecipes` Julia 1.13 ecosystem.
 
 ## Ecosystem Bridges (Weak-Dependency Extensions)
 
-`PopulationViability.jl` sits strictly in the lean numerical core of `ecorecipes`
-(ADR 0009, free of categorical-algebra framework dependencies) and connects seamlessly to
-sibling packages when loaded via `using`:
+`PopulationViability.jl` connects seamlessly to sibling `ecorecipes` packages through
+optional weak-dependency extensions when loaded via `using`:
 
 - `MatrixProjectionModels.jl`: [`stage_pva_from_mpm`](@ref) lifts any
   `MatrixProjectionModel` directly into a stage-structured or eco-evolutionary PVA.

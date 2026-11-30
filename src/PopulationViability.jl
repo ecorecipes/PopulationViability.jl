@@ -36,8 +36,6 @@ Provides:
   ([`PVAScenarioProblem`](@ref), [`TranslocationScenarioProblem`](@ref)) plus optional
   weak-dependency extensions for `MatrixProjectionModels.jl`, `DecisionAnalysis.jl`,
   `ResilienceCore.jl`, and `EcologicalMonitoring.jl`.
-
-Strictly lean numerical core (ADR 0009).
 """
 module PopulationViability
 
@@ -53,7 +51,7 @@ using SpecialFunctions: erfc, erfcx
 using Statistics: cor, mean, median, quantile, std
 using Tables: Tables
 
-# Exceptions (ADR 0009/0013 — never defines ConvergenceError or categorical reserved names)
+# Domain exceptions
 export ViabilityError, PVADomainError, GeneticsDomainError, MissingViabilityExtensionError
 
 # Count-based diffusion & state-space PVA
