@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E · PopulationViability.jl</title><meta name="title" content="The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E · PopulationViability.jl"/><meta property="og:title" content="The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E · PopulationViability.jl"/><meta property="twitter:title" content="The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E · PopulationViability.jl"/><meta name="description" content="Documentation for PopulationViability.jl."/><meta property="og:description" content="Documentation for PopulationViability.jl."/><meta property="twitter:description" content="Documentation for PopulationViability.jl."/><meta property="og:url" content="https://ecorecipes.github.io/PopulationViability.jl/tutorials/02_ecology_extinction_vortex_genetics_and_mvp/"/><meta property="twitter:url" content="https://ecorecipes.github.io/PopulationViability.jl/tutorials/02_ecology_extinction_vortex_genetics_and_mvp/"/><link rel="canonical" href="https://ecorecipes.github.io/PopulationViability.jl/tutorials/02_ecology_extinction_vortex_genetics_and_mvp/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">PopulationViability.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case studies</span><ul><li><input class="collapse-toggle" id="menuitem-2-1" type="checkbox" checked/><label class="tocitem" for="menuitem-2-1"><span class="docs-label">Ecology</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../01_ecology_dennis1991_grizzly_and_statespace_pva/">Count-based diffusion PVA and state-space observation-error separation</a></li><li class="is-active"><a class="tocitem" href>The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#1.-Effective-population-size-bottlenecks-and-inbreeding-accumulation"><span>1. Effective population size bottlenecks and inbreeding accumulation</span></a></li><li><a class="tocitem" href="#2.-Lifting-a-MatrixProjectionModel-into-an-eco-evolutionary-extinction-vortex"><span>2. Lifting a <code>MatrixProjectionModel</code> into an eco-evolutionary extinction vortex</span></a></li><li><a class="tocitem" href="#3.-Assisted-gene-flow,-Minimum-Viable-Population,-and-vital-rate-elasticity"><span>3. Assisted gene flow, Minimum Viable Population, and vital-rate elasticity</span></a></li></ul></li><li><a class="tocitem" href="../03_ecology_reintroduction_and_eradication_stopping/">Invasive eradication stopping rules and translocation decision analysis</a></li></ul></li></ul></li><li><a class="tocitem" href="../../categorical/">Category-theoretic blueprint</a></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/count_pva/">Count-based and state-space PVA</a></li><li><a class="tocitem" href="../../api/mechanistic_pva/">Mechanistic stochastic PVA</a></li><li><a class="tocitem" href="../../api/genetics/">Conservation genetics and extinction vortex</a></li><li><a class="tocitem" href="../../api/mvp_iucn/">MVP and IUCN Criterion E</a></li><li><a class="tocitem" href="../../api/recovery_eradication/">Translocation and eradication stopping</a></li><li><a class="tocitem" href="../../api/interfaces/">Ecosystem interfaces and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case studies</a></li><li><a class="is-disabled">Ecology</a></li><li class="is-active"><a href>The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/PopulationViability.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/PopulationViability.jl/blob/main/docs/src/tutorials/02_ecology_extinction_vortex_genetics_and_mvp.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="The-extinction-vortex:-conservation-genetics,-stage-structured-PVA,-MVP,-and-IUCN-Criterion-E"><a class="docs-heading-anchor" href="#The-extinction-vortex:-conservation-genetics,-stage-structured-PVA,-MVP,-and-IUCN-Criterion-E">The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E</a><a id="The-extinction-vortex:-conservation-genetics,-stage-structured-PVA,-MVP,-and-IUCN-Criterion-E-1"></a><a class="docs-heading-anchor-permalink" href="#The-extinction-vortex:-conservation-genetics,-stage-structured-PVA,-MVP,-and-IUCN-Criterion-E" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#1-effective-population-size-bottlenecks-and-inbreeding-accumulation">1. Effective population size bottlenecks and inbreeding accumulation</a></li><li><a href="#2-lifting-a-matrixprojectionmodel-into-an-eco-evolutionary-extinction-vortex">2. Lifting a <code>MatrixProjectionModel</code> into an eco-evolutionary extinction vortex</a></li><li><a href="#3-assisted-gene-flow-minimum-viable-population-and-vital-rate-elasticity">3. Assisted gene flow, Minimum Viable Population, and vital-rate elasticity</a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Classical demographic PVA often omits inbreeding depression, yet O’Grady et al. (2006, <em>Biological Conservation</em> 133:42–51) demonstrated across wild vertebrates that realistic genetic loads — median diploid lethal equivalents <span>$B \approx 6.29$</span> for juvenile survival to sexual maturity and <span>$B \approx 12.3$</span> across total lifetime fitness — create a potent feedback loop between small population size, pedigree inbreeding accumulation, reduced vital rates, and accelerated extinction: the <strong>extinction vortex</strong> (Gilpin &amp; Soulé 1986). Conversely, Frankham (2015, <em>Molecular Ecology</em> 24:2610–2618) showed that introducing small numbers of unrelated migrants (<strong>assisted gene flow / genetic rescue</strong>) dramatically restores viability.</p><p>Here we couple <code>MatrixProjectionModels.jl</code> stage-structured demography with <code>PopulationViability.jl</code> conservation genetics, quantify how inbreeding depression inflates extinction risk, Minimum Viable Population (MVP), and IUCN Red List Criterion E status, compute vital-rate elasticities via Common Random Numbers, and evaluate assisted gene flow with and without <span>$F_1$</span> outbreeding depression.</p><pre><code class="language-julia hljs">using MatrixProjectionModels
+using PopulationViability
+using Plots
+using Random
+using Statistics
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))</code></pre><h2 id="1.-Effective-population-size-bottlenecks-and-inbreeding-accumulation"><a class="docs-heading-anchor" href="#1.-Effective-population-size-bottlenecks-and-inbreeding-accumulation">1. Effective population size bottlenecks and inbreeding accumulation</a><a id="1.-Effective-population-size-bottlenecks-and-inbreeding-accumulation-1"></a><a class="docs-heading-anchor-permalink" href="#1.-Effective-population-size-bottlenecks-and-inbreeding-accumulation" title="Permalink"></a></h2><p>In wild populations, unequal breeding sex ratios, reproductive skew (Crow &amp; Kimura 1970), and demographic bottlenecks depress effective population size <span>$N_e$</span> far below census size <span>$N_c$</span> (typically <span>$N_e / N_c \approx 0.10\text{–}0.20$</span>; Frankham 1995):</p><pre><code class="language-julia hljs">ne_equal = effective_population_size(; n_males=50, n_females=50)
+ne_harem = effective_population_size(; n_males=10, n_females=90)
+ne_skew = effective_population_size(; n=100, mean_k=2.0, var_k=8.0)
+ne_bottle = effective_population_size([100.0, 100.0, 12.0, 15.0, 80.0, 100.0])
+
+ne_rows = [
+    [&quot;Equal sex ratio (50 M, 50 F)&quot;, 100.0, ne_equal, ne_nc_ratio(ne_equal, 100.0)],
+    [&quot;Skewed harem (10 M, 90 F)&quot;, 100.0, ne_harem, ne_nc_ratio(ne_harem, 100.0)],
+    [&quot;High reproductive variance (Vk=8)&quot;, 100.0, ne_skew, ne_nc_ratio(ne_skew, 100.0)],
+    [&quot;6-gen bottleneck (100-&gt;12-&gt;100)&quot;, mean([100, 100, 12, 15, 80, 100]), ne_bottle,
+     ne_nc_ratio(ne_bottle, mean([100, 100, 12, 15, 80, 100]))],
+]
+md_table([&quot;Demographic regime&quot;, &quot;Mean Nc&quot;, &quot;Effective Ne&quot;, &quot;Ne / Nc&quot;], ne_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Demographic regime</th><th style="text-align: right">Mean Nc</th><th style="text-align: right">Effective Ne</th><th style="text-align: right">Ne / Nc</th></tr><tr><td style="text-align: left">Equal sex ratio (50 M, 50 F)</td><td style="text-align: right">100.0</td><td style="text-align: right">100.0</td><td style="text-align: right">1.0</td></tr><tr><td style="text-align: left">Skewed harem (10 M, 90 F)</td><td style="text-align: right">100.0</td><td style="text-align: right">36.0</td><td style="text-align: right">0.36</td></tr><tr><td style="text-align: left">High reproductive variance (Vk=8)</td><td style="text-align: right">100.0</td><td style="text-align: right">39.8</td><td style="text-align: right">0.398</td></tr><tr><td style="text-align: left">6-gen bottleneck (100-\&gt;12-\&gt;100)</td><td style="text-align: right">67.833</td><td style="text-align: right">31.169</td><td style="text-align: right">0.459</td></tr></table><p>Over 15 generations at <span>$N_e = 25$</span>, Wright–Fisher inbreeding rises to <span>$F_{15} = 1 - (1 - 1/50)^{15} \approx 0.262$</span>, cutting juvenile survival under O’Grady et al.’s <span>$B = 6.29$</span> lethal equivalents to <span>$\exp(-6.29 \times 0.262) \approx 0.193$</span> of outbred baseline!</p><pre><code class="language-julia hljs">traj_25 = inbreeding_trajectory(25.0, 15)
+w_juv = inbreeding_depression_factor(traj_25.F[end], LETHAL_EQUIVALENTS_JUVENILE)
+w_tot = inbreeding_depression_factor(traj_25.F[end], LETHAL_EQUIVALENTS_TOTAL)
+gr_20 = genetic_rescue_effect(traj_25.F[end], 0.20; B=LETHAL_EQUIVALENTS_JUVENILE)
+gr_20_out = genetic_rescue_effect(traj_25.F[end], 0.20; B=LETHAL_EQUIVALENTS_JUVENILE,
+                                  outbreeding_penalty=0.15)
+
+gen_rows = [
+    [&quot;Inbred baseline (gen 15, Ne=25)&quot;, traj_25.F[end], w_juv, w_tot],
+    [&quot;Single rescue pulse (m=0.20, no outbreeding)&quot;, gr_20.F_after, gr_20.fitness_after,
+     inbreeding_depression_factor(gr_20.F_after, LETHAL_EQUIVALENTS_TOTAL)],
+    [&quot;Single rescue pulse (m=0.20, 15% F1 penalty)&quot;, gr_20_out.F_after,
+     gr_20_out.fitness_after,
+     (1 - 2 * 0.2 * 0.8 * 0.15) *
+     inbreeding_depression_factor(gr_20_out.F_after, LETHAL_EQUIVALENTS_TOTAL)],
+]
+md_table([&quot;Genetic state&quot;, &quot;Inbreeding F&quot;, &quot;Juvenile w(F) [B=6.29]&quot;,
+          &quot;Lifetime w(F) [B=12.3]&quot;], gen_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Genetic state</th><th style="text-align: right">Inbreeding F</th><th style="text-align: right">Juvenile w(F) [B=6.29]</th><th style="text-align: right">Lifetime w(F) [B=12.3]</th></tr><tr><td style="text-align: left">Inbred baseline (gen 15, Ne=25)</td><td style="text-align: right">0.261</td><td style="text-align: right">0.193</td><td style="text-align: right">0.04</td></tr><tr><td style="text-align: left">Single rescue pulse (m=0.20, no outbreeding)</td><td style="text-align: right">0.167</td><td style="text-align: right">0.349</td><td style="text-align: right">0.128</td></tr><tr><td style="text-align: left">Single rescue pulse (m=0.20, 15% F1 penalty)</td><td style="text-align: right">0.167</td><td style="text-align: right">0.332</td><td style="text-align: right">0.122</td></tr></table><h2 id="2.-Lifting-a-MatrixProjectionModel-into-an-eco-evolutionary-extinction-vortex"><a class="docs-heading-anchor" href="#2.-Lifting-a-MatrixProjectionModel-into-an-eco-evolutionary-extinction-vortex">2. Lifting a <code>MatrixProjectionModel</code> into an eco-evolutionary extinction vortex</a><a id="2.-Lifting-a-MatrixProjectionModel-into-an-eco-evolutionary-extinction-vortex-1"></a><a class="docs-heading-anchor-permalink" href="#2.-Lifting-a-MatrixProjectionModel-into-an-eco-evolutionary-extinction-vortex" title="Permalink"></a></h2><p>We define a three-stage threatened mammal/raptor life cycle (<code>:juvenile</code>, <code>:subadult</code>, <code>:adult</code>) in <code>MatrixProjectionModels.jl</code>, verify its deterministic asymptotic growth rate <span>$\lambda_0$</span> and cohort generation time <span>$G$</span>, and lift it directly into <code>PopulationViability</code> via <code>stage_pva_from_mpm</code> (<code>PopulationViabilityMPMExt</code>):</p><pre><code class="language-julia hljs">U_mat = [0.00 0.00 0.00;
+         0.52 0.22 0.00;
+         0.00 0.56 0.84]
+F_mat = [0.00 0.00 1.45;
+         0.00 0.00 0.00;
+         0.00 0.00 0.00]
+mpm = MatrixProjectionModel(U_mat, F_mat; stage_names=[:juvenile, :subadult, :adult])
+lam0 = lambda(mpm)
+gen_len = gen_time(U_mat, F_mat; method=:cohort)
+
+# Lift MPM across four diploid lethal-equivalent scenarios (O&#39;Grady et al. 2006)
+B_grid = [0.0, 3.14, LETHAL_EQUIVALENTS_JUVENILE, LETHAL_EQUIVALENTS_TOTAL]
+B_labels = [&quot;B = 0 (demography only)&quot;, &quot;B = 3.14 (captive median)&quot;,
+            &quot;B = 6.29 (wild juvenile)&quot;, &quot;B = 12.3 (total lifetime)&quot;]
+
+pva_models = [stage_pva_from_mpm(mpm;
+                                 eco_evo=true,
+                                 lethal_equivalents_survival=(B &lt;= 6.29 ? B : 6.29),
+                                 lethal_equivalents_fecundity=(B &gt; 6.29 ? B - 6.29 : 0.0),
+                                 ne_nc_ratio=0.22,
+                                 affected_survival_stages=[1],
+                                 demographic_stochasticity=true,
+                                 env_sd_survival=0.14,
+                                 env_sd_fecundity=0.16,
+                                 env_corr=0.4,
+                                 env_autocorr=0.25,
+                                 catastrophe_prob=0.02,
+                                 catastrophe_survival_mult=0.65,
+                                 catastrophe_fecundity_mult=0.50,
+                                 density_dependence=:ricker,
+                                 carrying_capacity=250.0,
+                                 allee_threshold=5.0,
+                                 allee_type=:strong) for B in B_grid]
+
+pva_runs = [simulate_pva(m; n0=50, horizon=100, n_reps=800,
+                         quasi_extinction_threshold=2, rng=Xoshiro(2026))
+            for m in pva_models]
+iucn_runs = [iucn_criterion_e(r; generation_length=gen_len) for r in pva_runs]
+
+vortex_rows = map(1:4) do i
+    r = pva_runs[i]
+    f_end = r.mean_inbreeding === nothing ? 0.0 : r.mean_inbreeding[end]
+    return Any[B_labels[i], r.final_extinction_prob,
+               isnan(r.mean_time_to_extinction) ? nothing : r.mean_time_to_extinction,
+               isnan(f_end) ? nothing : f_end, r.mean_abundance[end], iucn_runs[i].category]
+end
+println(&quot;MPM deterministic lambda_0 = &quot;, round(lam0; digits=4),
+        &quot;, cohort generation time G = &quot;, round(gen_len; digits=2), &quot; yr&quot;)
+md_table([&quot;Scenario&quot;, &quot;P_ext(100 yr)&quot;, &quot;Mean T_ext&quot;, &quot;Final mean F&quot;, &quot;Final mean N&quot;,
+          &quot;IUCN E&quot;], vortex_rows; digits=3)</code></pre><pre><code class="nohighlight hljs">MPM deterministic lambda_0 = 1.1994, cohort generation time G = 7.09 yr</code></pre><table><tr><th style="text-align: left">Scenario</th><th style="text-align: right">P_ext(100 yr)</th><th style="text-align: right">Mean T_ext</th><th style="text-align: right">Final mean F</th><th style="text-align: right">Final mean N</th><th style="text-align: right">IUCN E</th></tr><tr><td style="text-align: left">B = 0 (demography only)</td><td style="text-align: right">0.0</td><td style="text-align: right">-</td><td style="text-align: right">0.169</td><td style="text-align: right">225.33</td><td style="text-align: right"><code>LC</code></td></tr><tr><td style="text-align: left">B = 3.14 (captive median)</td><td style="text-align: right">0.006</td><td style="text-align: right">85.0</td><td style="text-align: right">0.246</td><td style="text-align: right">94.601</td><td style="text-align: right"><code>LC</code></td></tr><tr><td style="text-align: left">B = 6.29 (wild juvenile)</td><td style="text-align: right">0.872</td><td style="text-align: right">80.401</td><td style="text-align: right">0.651</td><td style="text-align: right">1.554</td><td style="text-align: right"><code>VU</code></td></tr><tr><td style="text-align: left">B = 12.3 (total lifetime)</td><td style="text-align: right">1.0</td><td style="text-align: right">45.892</td><td style="text-align: right">-</td><td style="text-align: right">0.0</td><td style="text-align: right"><code>VU</code></td></tr></table><p>Even with a healthy deterministic low-density growth rate (<span>$\lambda_0 = 1.20$</span>) and <span>$K = 250$</span>, coupling realistic wild juvenile lethal equivalents (<span>$B = 6.29$</span>) and total lifetime load (<span>$B = 12.3$</span>) transforms an apparently secure <code>:LC</code> population (<code>P_ext = 0.0</code>) into a severe extinction vortex (<code>P_ext = 0.873</code> to <code>1.0</code>)!</p><h2 id="3.-Assisted-gene-flow,-Minimum-Viable-Population,-and-vital-rate-elasticity"><a class="docs-heading-anchor" href="#3.-Assisted-gene-flow,-Minimum-Viable-Population,-and-vital-rate-elasticity">3. Assisted gene flow, Minimum Viable Population, and vital-rate elasticity</a><a id="3.-Assisted-gene-flow,-Minimum-Viable-Population,-and-vital-rate-elasticity-1"></a><a class="docs-heading-anchor-permalink" href="#3.-Assisted-gene-flow,-Minimum-Viable-Population,-and-vital-rate-elasticity" title="Permalink"></a></h2><p>We now test whether introducing 6 unrelated adults every 15 years (<code>assisted_gene_flow</code>) breaks the <span>$B = 6.29$</span> extinction vortex, and compare 100-year Minimum Viable Population (<span>$\alpha = 0.05$</span>, <span>$K = 2000$</span>) across <span>$B = 0$</span>, <span>$B = 6.29$</span>, and <span>$B = 12.3$</span>:</p><pre><code class="language-julia hljs">eco_wild = pva_models[3] # B = 6.29 wild juvenile lethal equivalents
+agf_clean = assisted_gene_flow(eco_wild; n0=50, horizon=100,
+                               migrant_times=[15, 30, 45, 60, 75], n_migrants=6,
+                               migrant_stage=3, outbreeding_penalty=0.0, n_reps=800,
+                               quasi_extinction_threshold=2, rng=Xoshiro(2026))
+agf_out = assisted_gene_flow(eco_wild; n0=50, horizon=100,
+                             migrant_times=[15, 30, 45, 60, 75], n_migrants=6,
+                             migrant_stage=3, outbreeding_penalty=0.15, n_reps=800,
+                             quasi_extinction_threshold=2, rng=Xoshiro(2026))
+
+# MVP comparison at K = 2000 so carrying-capacity ceiling does not cap large populations
+m_mvp_demo = stage_pva_from_mpm(mpm; eco_evo=true, lethal_equivalents_survival=0.0,
+                                ne_nc_ratio=0.22, affected_survival_stages=[1],
+                                env_sd_survival=0.14, env_sd_fecundity=0.16, env_corr=0.4,
+                                catastrophe_prob=0.02, catastrophe_survival_mult=0.65,
+                                catastrophe_fecundity_mult=0.50,
+                                density_dependence=:ricker, carrying_capacity=2000.0,
+                                allee_threshold=5.0, allee_type=:strong)
+m_mvp_wild = stage_pva_from_mpm(mpm; eco_evo=true,
+                                lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                                ne_nc_ratio=0.22, affected_survival_stages=[1],
+                                env_sd_survival=0.14, env_sd_fecundity=0.16, env_corr=0.4,
+                                catastrophe_prob=0.02, catastrophe_survival_mult=0.65,
+                                catastrophe_fecundity_mult=0.50,
+                                density_dependence=:ricker, carrying_capacity=2000.0,
+                                allee_threshold=5.0, allee_type=:strong)
+m_mvp_tot = stage_pva_from_mpm(mpm; eco_evo=true,
+                               lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                               lethal_equivalents_fecundity=LETHAL_EQUIVALENTS_TOTAL -
+                                                            LETHAL_EQUIVALENTS_JUVENILE,
+                               ne_nc_ratio=0.22, affected_survival_stages=[1],
+                               env_sd_survival=0.14, env_sd_fecundity=0.16, env_corr=0.4,
+                               catastrophe_prob=0.02, catastrophe_survival_mult=0.65,
+                               catastrophe_fecundity_mult=0.50,
+                               density_dependence=:ricker, carrying_capacity=2000.0,
+                               allee_threshold=5.0, allee_type=:strong)
+mvp_demo = minimum_viable_population(m_mvp_demo; max_ext_prob=0.05, horizon=100,
+                                     quasi_extinction_threshold=2, n_reps=400, n_max=400,
+                                     seed=7)
+mvp_wild = minimum_viable_population(m_mvp_wild; max_ext_prob=0.05, horizon=100,
+                                     quasi_extinction_threshold=2, n_reps=400, n_max=500,
+                                     seed=7)
+mvp_tot = minimum_viable_population(m_mvp_tot; max_ext_prob=0.05, horizon=100,
+                                    quasi_extinction_threshold=2, n_reps=400, n_max=500,
+                                    seed=7)
+
+agf_rows = [
+    [&quot;Isolated population (B=6.29)&quot;, agf_clean.baseline.final_extinction_prob,
+     agf_clean.final_inbreeding_baseline, agf_clean.baseline.mean_abundance[end]],
+    [&quot;Assisted gene flow (6 adults / 15 yr, no penalty)&quot;,
+     agf_clean.rescued.final_extinction_prob, agf_clean.final_inbreeding_rescued,
+     agf_clean.rescued.mean_abundance[end]],
+    [&quot;Assisted gene flow (6 adults / 15 yr, 15% F1 penalty)&quot;,
+     agf_out.rescued.final_extinction_prob, agf_out.final_inbreeding_rescued,
+     agf_out.rescued.mean_abundance[end]],
+]
+md_table([&quot;Management&quot;, &quot;P_ext(100 yr)&quot;, &quot;Final mean F&quot;, &quot;Final mean N&quot;], agf_rows;
+         digits=3)</code></pre><table><tr><th style="text-align: left">Management</th><th style="text-align: right">P_ext(100 yr)</th><th style="text-align: right">Final mean F</th><th style="text-align: right">Final mean N</th></tr><tr><td style="text-align: left">Isolated population (B=6.29)</td><td style="text-align: right">0.872</td><td style="text-align: right">0.651</td><td style="text-align: right">1.554</td></tr><tr><td style="text-align: left">Assisted gene flow (6 adults / 15 yr, no penalty)</td><td style="text-align: right">0.264</td><td style="text-align: right">0.392</td><td style="text-align: right">18.444</td></tr><tr><td style="text-align: left">Assisted gene flow (6 adults / 15 yr, 15% F1 penalty)</td><td style="text-align: right">0.252</td><td style="text-align: right">0.393</td><td style="text-align: right">18.035</td></tr></table><pre><code class="language-julia hljs">println(&quot;100-yr MVP (P_ext &lt;= 0.05, Nx = 2, K = 2000): &quot;,
+        &quot;B=0 -&gt; N_min = &quot;, Int(mvp_demo.mvp),
+        &quot;, B=6.29 -&gt; N_min = &quot;, Int(mvp_wild.mvp),
+        &quot;, B=12.3 -&gt; N_min = &quot;, Int(mvp_tot.mvp))
+
+# Plot extinction-vortex curves + genetic rescue alongside inbreeding trajectories
+cols = [:steelblue, :teal, :darkorange, :firebrick]
+v1 = plot(; xlabel=&quot;Year&quot;, ylabel=&quot;Cumulative P(quasi-extinction)&quot;,
+          title=&quot;Extinction vortex &amp; genetic rescue (N0=50)&quot;, ylims=(0, 1))
+for i in 1:4
+    plot!(v1, pva_runs[i].times, pva_runs[i].extinction_prob; color=cols[i], lw=2.2,
+          label=B_labels[i])
+end
+plot!(v1, agf_clean.rescued.times, agf_clean.rescued.extinction_prob; color=:forestgreen,
+      lw=2.5, ls=:dash, label=&quot;B=6.29 + AGF (6 / 15 yr)&quot;)
+
+v2 = plot(; xlabel=&quot;Year&quot;, ylabel=&quot;Mean inbreeding coefficient F(t)&quot;,
+          title=&quot;Inbreeding accumulation vs genetic rescue&quot;, ylims=(0, 0.75))
+plot!(v2, agf_clean.baseline.times, agf_clean.baseline.mean_inbreeding; color=:darkorange,
+      lw=2.5, label=&quot;Isolated (B=6.29)&quot;)
+plot!(v2, agf_clean.rescued.times, agf_clean.rescued.mean_inbreeding; color=:forestgreen,
+      lw=2.5, label=&quot;AGF (6 adults / 15 yr)&quot;)
+plot!(v2, agf_out.rescued.times, agf_out.rescued.mean_inbreeding; color=:purple, lw=2.0,
+      ls=:dot, label=&quot;AGF + 15% outbreeding penalty&quot;)
+
+png_figure(plot(v1, v2; layout=(1, 2), size=(880, 380), legend=:topleft))</code></pre><pre><code class="nohighlight hljs">100-yr MVP (P_ext &lt;= 0.05, Nx = 2, K = 2000): B=0 -&gt; N_min = 11, B=6.29 -&gt; N_min = 38, B=12.3 -&gt; N_min = 70</code></pre><p><img src="../02_ecology_extinction_vortex_genetics_and_mvp_files/figure-commonmark/cell-7-output-2.png" alt/></p><p>Finally, we run a Common Random Numbers vital-rate sensitivity and elasticity analysis (<code>pva_elasticity</code>) on the <span>$B = 6.29$</span> eco-evolutionary model to identify which levers most strongly reduce extinction probability:</p><pre><code class="language-julia hljs">el = pva_elasticity(eco_wild; n0=50, horizon=80, n_reps=600,
+                    quasi_extinction_threshold=2, delta=0.08, rng=Xoshiro(19))
+el_rows = [[el.parameters[i], el.baseline_values[i], el.extinction_sensitivity[i],
+            el.extinction_elasticity[i], el.growth_sensitivity[i]]
+           for i in eachindex(el.parameters)]
+md_table([&quot;Parameter&quot;, &quot;Baseline&quot;, &quot;dP_ext/dtheta&quot;, &quot;Elasticity(P_ext)&quot;, &quot;dr_s/dtheta&quot;],
+         el_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Parameter</th><th style="text-align: right">Baseline</th><th style="text-align: right">dP_ext/dtheta</th><th style="text-align: right">Elasticity(P_ext)</th><th style="text-align: right">dr_s/dtheta</th></tr><tr><td style="text-align: left"><code>survival</code></td><td style="text-align: right">0.713</td><td style="text-align: right">-8.747</td><td style="text-align: right">-16.277</td><td style="text-align: right">0.817</td></tr><tr><td style="text-align: left"><code>fecundity</code></td><td style="text-align: right">0.483</td><td style="text-align: right">-4.289</td><td style="text-align: right">-5.408</td><td style="text-align: right">0.247</td></tr><tr><td style="text-align: left"><code>lethal_equivalents_survival</code></td><td style="text-align: right">6.29</td><td style="text-align: right">0.283</td><td style="text-align: right">4.647</td><td style="text-align: right">-0.016</td></tr><tr><td style="text-align: left"><code>ne_nc_ratio</code></td><td style="text-align: right">0.22</td><td style="text-align: right">-7.67</td><td style="text-align: right">-4.402</td><td style="text-align: right">0.442</td></tr></table><pre><code class="language-julia hljs">bar_labels = [String(p) for p in el.parameters]
+bar_vals = [isnan(v) ? 0.0 : v for v in el.extinction_elasticity]
+p_el = bar(bar_labels, bar_vals; legend=false,
+           color=[v &lt; 0 ? :steelblue : :firebrick for v in bar_vals],
+           xlabel=&quot;Parameter&quot;, ylabel=&quot;Extinction-risk elasticity&quot;,
+           title=&quot;CRN extinction-risk elasticity (B = 6.29)&quot;, xrotation=20)
+hline!(p_el, [0.0]; color=:black, lw=1)
+png_figure(p_el)</code></pre><p><img src="../02_ecology_extinction_vortex_genetics_and_mvp_files/figure-commonmark/cell-9-output-1.png" alt/></p><p>Adult/stage survival exhibits the largest negative elasticity (highest leverage to lower extinction risk), whereas diploid lethal equivalents <span>$B_s$</span> exerts positive elasticity, quantifying the value of combining survival management with periodic genetic rescue.</p><p>See <a href="../01_ecology_dennis1991_grizzly_and_statespace_pva/">Case Study 1</a> for count-based diffusion and state-space PVA, and <a href="../03_ecology_reintroduction_and_eradication_stopping/">Case Study 3</a> for invasive eradication stopping and translocation decision analysis.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../01_ecology_dennis1991_grizzly_and_statespace_pva/">« Count-based diffusion PVA and state-space observation-error separation</a><a class="docs-footer-nextpage" href="../03_ecology_reintroduction_and_eradication_stopping/">Invasive eradication stopping rules and translocation decision analysis »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 30 November 2026 13:34">Monday 30 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
