@@ -8,7 +8,24 @@ lifts any `MatrixProjectionModel` (`A = U + F + C`) directly into a stage-struct
 module PopulationViabilityMPMExt
 
 using MatrixProjectionModels: MatrixProjectionModel, gen_time
-using PopulationViability: EcoEvoPVAModel, PVADomainError, StochasticPVAModel
+using PopulationViability: PopulationViability, EcoEvoPVAModel, PVADomainError,
+                           StochasticPVAModel
+
+function _extract_mpm_uf(mpm::MatrixProjectionModel)
+    U = Matrix{Float64}(mpm.U)
+    F = Matrix{Float64}(mpm.F .+ mpm.C)
+    if all(==(0.0), F) && any(>(1.0 + 1e-10), vec(sum(U; dims=1)))
+        throw(PVADomainError(:mpm, size(U),
+                             "MatrixProjectionModel appears undecomposed (F + C == 0 and a column of U exceeds 1); construct MatrixProjectionModel(U, F) with separate survival and fecundity matrices"))
+    end
+    return U, F
+end
+
+function PopulationViability.StochasticPVAModel(mpm::MatrixProjectionModel;
+                                                stage_names=mpm.stage_names, kwargs...)
+    U, F = _extract_mpm_uf(mpm)
+    return StochasticPVAModel(U, F; stage_names, kwargs...)
+end
 
 function _safe_mpm_gen_time(U::Matrix{Float64}, F::Matrix{Float64})
     g = try
@@ -27,29 +44,19 @@ function _safe_mpm_gen_time(U::Matrix{Float64}, F::Matrix{Float64})
     return (isfinite(g2) && g2 > 0.0) ? Float64(g2) : 1.0
 end
 
-function _stage_pva_from_mpm(mpm::MatrixProjectionModel;
-                             eco_evo::Bool=false,
+function _stage_pva_from_mpm(mpm::MatrixProjectionModel; eco_evo::Bool=false,
                              lethal_equivalents_survival::Union{Nothing,Real}=nothing,
-                             lethal_equivalents_fecundity::Real=0.0,
-                             ne_nc_ratio::Real=0.2,
+                             lethal_equivalents_fecundity::Real=0.0, ne_nc_ratio::Real=0.2,
                              generation_length::Union{Nothing,Real}=nothing,
-                             initial_inbreeding::Real=0.0,
-                             affected_survival_stages=nothing,
-                             purging_rate::Real=0.0,
-                             kwargs...)
-    U = Matrix{Float64}(mpm.U)
-    F = Matrix{Float64}(mpm.F .+ mpm.C)
-    if all(==(0.0), F) && any(>(1.0 + 1e-10), vec(sum(U; dims=1)))
-        throw(PVADomainError(:mpm, size(U),
-                             "MatrixProjectionModel appears undecomposed (F + C == 0 and a column of U exceeds 1); construct MatrixProjectionModel(U, F) with separate survival and fecundity matrices"))
-    end
-    demo = StochasticPVAModel(U, F; stage_names=mpm.stage_names, kwargs...)
+                             initial_inbreeding::Real=0.0, affected_survival_stages=nothing,
+                             purging_rate::Real=0.0, kwargs...)
+    demo = StochasticPVAModel(mpm; kwargs...)
     has_genetic = eco_evo ||
                   (lethal_equivalents_survival !== nothing &&
                    lethal_equivalents_survival > 0.0) ||
                   lethal_equivalents_fecundity > 0.0
     if has_genetic
-        g = generation_length === nothing ? _safe_mpm_gen_time(U, F) :
+        g = generation_length === nothing ? _safe_mpm_gen_time(demo.U, demo.F) :
             Float64(generation_length)
         Bs = if lethal_equivalents_survival !== nothing
             Float64(lethal_equivalents_survival)

@@ -73,9 +73,11 @@ export deterministic_growth_rate, stable_stage_distribution, simulate_pva, pva_e
 export LETHAL_EQUIVALENTS_JUVENILE, LETHAL_EQUIVALENTS_TOTAL
 export InbreedingTrajectory, GeneticRescueResult, EcoEvoPVAModel, AssistedGeneFlowResult
 export effective_population_size, ne_nc_ratio, inbreeding_trajectory,
-       inbreeding_depression_factor, genetic_rescue_effect, assisted_gene_flow
+       inbreeding_depression_factor, haploid_lethal_equivalents,
+       from_diploid_lethal_equivalents, genetic_rescue_effect, assisted_gene_flow
 export AbstractGeneticCoupling, AbstractGeneticState, NoGeneticCoupling,
-       ParametricInbreedingCoupling, ParametricInbreedingState
+       ParametricInbreedingCoupling, ParametricInbreedingState,
+       CSDDiploidMaleCoupling, CSDDiploidMaleState, csd_diploid_male_load
 export init_genetic_state, step_genetics!, genetic_fitness_factor,
        genetic_fecundity_factor, apply_gene_flow!, genetic_summary, baseline_coupling
 export ExtinctionVortexSpec, ExtinctionVortexResult, simulate_extinction_vortex,

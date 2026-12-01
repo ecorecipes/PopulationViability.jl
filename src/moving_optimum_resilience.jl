@@ -274,7 +274,7 @@ function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, ho
             mean_lag[i] = NaN
             mean_va[i] = NaN
             mean_ne[i] = NaN
-            mean_F[i] = NaN
+            mean_F[i] = i > 1 ? mean_F[i - 1] : 0.0
         end
     end
     pva = _summarize_pva_runs(tot_mat, hit_times, r_rep_means, n_valid_r,

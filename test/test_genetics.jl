@@ -343,4 +343,167 @@ end
     rd_m = evaluate_resilience(RecoveryDebtResilience(; horizon=20, normalized=true),
                                mo_res)
     @test rd_m.value >= 0.0 && rd_m.counterfactual !== nothing
+
+    # 13. Diploid-to-haploid lethal-equivalents helpers (backward-compatible defaults preserved)
+    @test haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE) ≈ 3.145 atol = 1e-12
+    @test haploid_lethal_equivalents(LETHAL_EQUIVALENTS_TOTAL) ≈ 6.15 atol = 1e-12
+    @test haploid_lethal_equivalents(0.0) == 0.0
+    @test_throws GeneticsDomainError haploid_lethal_equivalents(-0.5)
+
+    c_def = ParametricInbreedingCoupling()
+    @test c_def.lethal_equivalents_survival == LETHAL_EQUIVALENTS_JUVENILE
+    @test c_def.affected_survival_stages === nothing
+
+    c_hap = from_diploid_lethal_equivalents()
+    @test c_hap isa ParametricInbreedingCoupling
+    @test c_hap.lethal_equivalents_survival ≈ 3.145 atol = 1e-12
+    @test c_hap.lethal_equivalents_fecundity == 0.0
+    @test c_hap.affected_survival_stages == [1]
+
+    c_hap_custom = from_diploid_lethal_equivalents(; diploid_survival=4.0,
+                                                   diploid_fecundity=2.0,
+                                                   affected_survival_stages=[1, 2],
+                                                   ne_nc_ratio=0.15, generation_length=2.5,
+                                                   purging_rate=0.4)
+    @test c_hap_custom.lethal_equivalents_survival ≈ 2.0 atol = 1e-12
+    @test c_hap_custom.lethal_equivalents_fecundity ≈ 1.0 atol = 1e-12
+    @test c_hap_custom.affected_survival_stages == [1, 2]
+    @test c_hap_custom.ne_nc_ratio == 0.15
+    @test c_hap_custom.generation_length == 2.5
+    @test_throws GeneticsDomainError from_diploid_lethal_equivalents(;
+                                                                     diploid_survival=-1.0)
+    @test_throws GeneticsDomainError from_diploid_lethal_equivalents(;
+                                                                     diploid_fecundity=-1.0)
+
+    # 14. 100%-extinction finite inbreeding regression tests (never silently NaN!)
+    doomed = StochasticPVAModel(; survival=0.25, fecundity=0.05,
+                                demographic_stochasticity=true)
+    vortex_doomed = extinction_vortex_pva(doomed;
+                                          genetics=ParametricInbreedingCoupling(;
+                                                                                initial_inbreeding=0.05),
+                                          n0=10, horizon=40, n_reps=40, rng=Xoshiro(801))
+    @test vortex_doomed.final_extinction_prob == 1.0
+    @test all(isfinite, vortex_doomed.mean_inbreeding)
+    @test isfinite(vortex_doomed.mean_inbreeding[end])
+    @test vortex_doomed.mean_inbreeding[end] >= 0.05
+
+    rescue_doomed = genetic_rescue_pva(doomed;
+                                       genetics=ParametricInbreedingCoupling(;
+                                                                             initial_inbreeding=0.05),
+                                       n0=10, horizon=40, n_reps=40, pulse_size=2,
+                                       migrant_times=[2], rng=Xoshiro(802))
+    @test rescue_doomed.baseline_extinction_prob == 1.0
+    @test rescue_doomed.rescued_extinction_prob == 1.0
+    @test all(isfinite, rescue_doomed.mean_inbreeding_baseline)
+    @test all(isfinite, rescue_doomed.mean_inbreeding_rescued)
+    @test isfinite(rescue_doomed.inbreeding_reduction)
+
+    eco_doomed = EcoEvoPVAModel(doomed; initial_inbreeding=0.05)
+    pva_doomed = simulate_pva(eco_doomed; n0=10, horizon=40, n_reps=40, rng=Xoshiro(803))
+    @test pva_doomed.final_extinction_prob == 1.0
+    @test all(isfinite, pva_doomed.mean_inbreeding)
+    @test isfinite(pva_doomed.mean_inbreeding[end])
+
+    agf_doomed = assisted_gene_flow(eco_doomed; n0=10, horizon=40, migrant_times=[2],
+                                    n_migrants=2, n_reps=40, rng=Xoshiro(804))
+    @test agf_doomed.baseline.final_extinction_prob == 1.0
+    @test isfinite(agf_doomed.final_inbreeding_baseline)
+    @test isfinite(agf_doomed.final_inbreeding_rescued)
+
+    mo_doomed = MovingOptimumPVAModel(; r_max=0.05, carrying_capacity=20.0, omega2=1.0,
+                                      V_E=0.5, V_A0=0.01, V_M=0.0, optimum_speed=4.0)
+    mo_doomed_res = simulate_moving_optimum(mo_doomed; n0=5, horizon=30, n_reps=30,
+                                            include_counterfactual=false, rng=Xoshiro(805))
+    @test mo_doomed_res.persistence_prob == 0.0
+    @test all(isfinite, mo_doomed_res.mean_inbreeding)
+    @test isfinite(mo_doomed_res.mean_inbreeding[end])
+
+    # Zero-initial-abundance edge case carries F0 cleanly
+    vortex_n0_zero = extinction_vortex_pva(doomed;
+                                           genetics=ParametricInbreedingCoupling(;
+                                                                                 initial_inbreeding=0.12),
+                                           n0=0, horizon=5, n_reps=10, rng=Xoshiro(806))
+    @test all(x -> isapprox(x, 0.12; atol=1e-12), vortex_n0_zero.mean_inbreeding)
+
+    # 15. CSD diploid-male genetic load & CSDDiploidMaleCoupling (Zayed & Packer 2005)
+    ld10 = csd_diploid_male_load(10.0; sex_ratio_female=0.5, penalty_scale=1.0)
+    @test ld10.matched_mating_prob ≈ 0.1 atol = 1e-12
+    @test ld10.diploid_male_fraction ≈ 0.05 atol = 1e-12
+    @test ld10.fecundity_factor ≈ 0.95 atol = 1e-12
+    @test ld10.load ≈ 0.05 atol = 1e-12
+
+    ld1 = csd_diploid_male_load(1.0; sex_ratio_female=1.0, penalty_scale=1.0)
+    @test ld1.matched_mating_prob == 1.0
+    @test ld1.diploid_male_fraction == 1.0
+    @test ld1.fecundity_factor == 0.0
+    @test ld1.load == 1.0
+
+    ld_inf = csd_diploid_male_load(Inf)
+    @test ld_inf.matched_mating_prob == 0.0
+    @test ld_inf.fecundity_factor == 1.0
+    @test ld_inf.load == 0.0
+
+    @test csd_diploid_male_load(4.0).fecundity_factor <
+          csd_diploid_male_load(12.0).fecundity_factor
+    @test csd_diploid_male_load(5.0; sex_ratio_female=0.8).fecundity_factor <
+          csd_diploid_male_load(5.0; sex_ratio_female=0.3).fecundity_factor
+    @test csd_diploid_male_load(5.0; penalty_scale=2.0).fecundity_factor <
+          csd_diploid_male_load(5.0; penalty_scale=1.0).fecundity_factor
+    @test_throws GeneticsDomainError csd_diploid_male_load(0.5)
+    @test_throws GeneticsDomainError csd_diploid_male_load(5.0; sex_ratio_female=1.2)
+    @test_throws GeneticsDomainError csd_diploid_male_load(5.0; penalty_scale=-0.1)
+
+    csd_coup = CSDDiploidMaleCoupling(; initial_alleles=6.0, sex_ratio_female=0.5,
+                                      penalty_scale=2.0,
+                                      ne_definition=_CustomFixedNeDef(10.0),
+                                      generation_length=1.0)
+    @test csd_coup isa AbstractGeneticCoupling
+    csd_st = init_genetic_state(csd_coup, 50, Xoshiro(1))
+    @test csd_st isa CSDDiploidMaleState
+    @test csd_st isa AbstractGeneticState
+    @test genetic_fitness_factor(csd_st) == 1.0
+    @test genetic_fecundity_factor(csd_st) ≈ 1.0 - 1.0 / 6.0 atol = 1e-12
+
+    step_genetics!(csd_st, 50, Xoshiro(2))
+    expected_H1 = (1.0 - 1.0 / 6.0) * (1.0 - 1.0 / 20.0)
+    @test csd_st.k_eff ≈ 1.0 / (1.0 - expected_H1) atol = 1e-12
+    @test csd_st.k_eff < 6.0
+    @test csd_st.k_eff >= 1.0
+    @test genetic_fecundity_factor(csd_st) < 1.0 - 1.0 / 6.0
+
+    gs_csd = genetic_summary(csd_st)
+    @test isapprox(gs_csd.k_eff, csd_st.k_eff; atol=1e-12)
+    @test isapprox(gs_csd.matched_mating_prob, 1.0 / csd_st.k_eff; atol=1e-12)
+    @test isapprox(gs_csd.fecundity_factor, genetic_fecundity_factor(csd_st); atol=1e-12)
+
+    # Gene flow increases k_eff and lowers inbreeding F
+    k_pre = csd_st.k_eff
+    F_pre_csd = csd_st.F
+    out_csd = apply_gene_flow!(csd_st, 10, 40, Xoshiro(3); outbreeding_penalty=0.05)
+    @test csd_st.k_eff > k_pre
+    @test csd_st.F < F_pre_csd
+    @test isapprox(out_csd, 1.0 - 2.0 * 0.2 * 0.8 * 0.05; atol=1e-12)
+
+    # Baseline coupling disables CSD fecundity load cleanly
+    csd_base = baseline_coupling(csd_coup)
+    csd_bst = init_genetic_state(csd_base, 50, Xoshiro(1))
+    @test genetic_fitness_factor(csd_bst) == 1.0
+    @test genetic_fecundity_factor(csd_bst) == 1.0
+
+    # Coupled CSD diploid-male vortex raises extinction risk vs demographic baseline
+    bee_demo = StochasticPVAModel(; survival=0.45, fecundity=0.72, env_sd_survival=0.10,
+                                  density_dependence=:ceiling, carrying_capacity=120.0)
+    csd_vortex_gen = CSDDiploidMaleCoupling(; initial_alleles=8.0, sex_ratio_female=0.6,
+                                            penalty_scale=1.0, ne_nc_ratio=0.35,
+                                            donor_alleles=20.0)
+    csd_vres = extinction_vortex_pva(bee_demo; genetics=csd_vortex_gen, n0=30, horizon=50,
+                                     n_reps=250, rng=Xoshiro(901))
+    @test csd_vres.final_extinction_prob > csd_vres.baseline_extinction_prob + 0.50
+    @test all(isfinite, csd_vres.mean_inbreeding)
+
+    csd_rres = genetic_rescue_pva(bee_demo; genetics=csd_vortex_gen, n0=30, horizon=50,
+                                  n_reps=250, pulse_size=8, frequency=8, start_time=6,
+                                  rng=Xoshiro(902))
+    @test csd_rres.extinction_prob_reduction > 0.50
+    @test isfinite(csd_rres.inbreeding_reduction) && csd_rres.inbreeding_reduction > 0.20
 end

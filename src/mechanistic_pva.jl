@@ -10,9 +10,13 @@ const VALID_ALLEE_MODES = (:none, :weak, :strong)
 """
     StochasticPVAModel(U, F; kwargs...)
     StochasticPVAModel(; survival, fecundity, kwargs...)
+    StochasticPVAModel(mpm::MatrixProjectionModel; kwargs...)
 
 Immutable mechanistic stochastic population viability model supporting both unstructured
-(scalar, `n_stages = 1`) and stage-structured (`n_stages >= 2`) life cycles.
+(scalar, `n_stages = 1`) and stage-structured (`n_stages >= 2`) life cycles. When
+`MatrixProjectionModels.jl` is loaded, `StochasticPVAModel(mpm; kwargs...)` constructs a
+stage-structured model directly from a decomposed `MatrixProjectionModel` (`U`, `F + C`,
+and `stage_names`).
 
 # Vital Rates
 - `U::Matrix{Float64}`: `S × S` survival/growth/stasis transition matrix (`U[i, j] >= 0`,

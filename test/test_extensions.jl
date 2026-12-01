@@ -48,9 +48,22 @@ using EcologicalMonitoring: DynamicOccupancyData, OccupancyData, fit_dynamic_occ
         @test eco_zero_m isa EcoEvoPVAModel
         @test eco_zero_m.lethal_equivalents_survival == 0.0
 
+        # Direct zero-piracy StochasticPVAModel(mpm; kwargs...) constructor
+        pva_direct = StochasticPVAModel(mpm; env_sd_survival=0.18, env_sd_fecundity=0.15,
+                                        catastrophe_prob=0.04, density_dependence=:ricker,
+                                        carrying_capacity=250.0, allee_threshold=8.0)
+        @test pva_direct isa StochasticPVAModel
+        @test pva_direct.U == pva_m.U
+        @test pva_direct.F == pva_m.F
+        @test pva_direct.stage_names == [:juvenile, :subadult, :adult]
+        @test isapprox(deterministic_growth_rate(pva_direct), lambda(mpm); atol=1e-10)
+        pva_renamed = StochasticPVAModel(mpm; stage_names=[:j, :s, :a])
+        @test pva_renamed.stage_names == [:j, :s, :a]
+
         # Undecomposed A-only MPM with column sum > 1 throws clear PVADomainError
         bad_mpm = MatrixProjectionModel(U .+ F)
         @test_throws PVADomainError stage_pva_from_mpm(bad_mpm)
+        @test_throws PVADomainError StochasticPVAModel(bad_mpm)
     end
 
     # --------------------------------------------------------------------------

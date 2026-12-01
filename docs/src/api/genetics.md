@@ -12,6 +12,8 @@ ne_nc_ratio
 InbreedingTrajectory
 inbreeding_trajectory
 inbreeding_depression_factor
+haploid_lethal_equivalents
+from_diploid_lethal_equivalents
 GeneticRescueResult
 genetic_rescue_effect
 EcoEvoPVAModel
@@ -22,6 +24,9 @@ AbstractGeneticState
 NoGeneticCoupling
 ParametricInbreedingCoupling
 ParametricInbreedingState
+CSDDiploidMaleCoupling
+CSDDiploidMaleState
+csd_diploid_male_load
 init_genetic_state
 step_genetics!
 genetic_fitness_factor

@@ -156,6 +156,13 @@ accumulation
 (which reduces identically to ``F_t = F_{t-1} + (1 - F_{t-1}) / (2 N_{e,t})`` when
 `generation_length == 1`), survival multiplier ``\\exp(-B_s F_t)``, fecundity multiplier
 ``\\exp(-B_f F_t)``, and optional purging ``B_t = B_{t-1} \\exp(-d_{\\text{purge}} \\Delta F_t)``.
+
+For backward compatibility, `lethal_equivalents_survival` defaults to
+[`LETHAL_EQUIVALENTS_JUVENILE`](@ref) (`6.29`) and `affected_survival_stages` defaults to
+`nothing` (all stages). When converting *diploid* lethal equivalents ``2B`` (such as
+O'Grady et al. 2006's `2B = 6.29` for juvenile survival) to haploid gamete lethal
+equivalents ``B = (2B)/2`` without compounding juvenile depression onto adult stages, use
+[`from_diploid_lethal_equivalents`](@ref).
 """
 struct ParametricInbreedingCoupling{D<:AbstractEffectiveSizeDefinition} <:
        AbstractGeneticCoupling
@@ -218,6 +225,39 @@ function ParametricInbreedingCoupling(eco::EcoEvoPVAModel;
                                         initial_inbreeding=eco.initial_inbreeding,
                                         purging_rate=eco.purging_rate,
                                         affected_survival_stages=copy(eco.affected_survival_stages))
+end
+
+"""
+    from_diploid_lethal_equivalents(; diploid_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                                    diploid_fecundity=0.0,
+                                    affected_survival_stages=[1],
+                                    kwargs...) -> ParametricInbreedingCoupling
+
+Construct a [`ParametricInbreedingCoupling`](@ref) directly from **diploid** lethal
+equivalents ``2B`` (per diploid genome, as reported by O'Grady et al. 2006 and most
+empirical inbreeding-depression syntheses):
+
+- Divides `diploid_survival` and `diploid_fecundity` by `2.0` via
+  [`haploid_lethal_equivalents`](@ref) to obtain the haploid gamete exponents
+  ``B_s = (2B_s)/2`` and ``B_f = (2B_f)/2`` entered into ``\\exp(-B F)``.
+- Defaults `affected_survival_stages = [1]` so juvenile lethal equivalents depress juvenile
+  (stage 1) survival without compounding onto adult stages in stage-structured PVA models.
+
+All additional keyword arguments (`ne_nc_ratio`, `ne_definition`, `generation_length`,
+`initial_inbreeding`, `purging_rate`) are forwarded to [`ParametricInbreedingCoupling`](@ref).
+"""
+function from_diploid_lethal_equivalents(;
+                                         diploid_survival::Real=LETHAL_EQUIVALENTS_JUVENILE,
+                                         diploid_fecundity::Real=0.0,
+                                         affected_survival_stages::Union{Nothing,
+                                                                         AbstractVector{<:Integer}}=[1],
+                                         kwargs...)
+    ds = _check_nonneg(diploid_survival, :diploid_survival; errtype=GeneticsDomainError)
+    df = _check_nonneg(diploid_fecundity, :diploid_fecundity; errtype=GeneticsDomainError)
+    return ParametricInbreedingCoupling(;
+                                        lethal_equivalents_survival=haploid_lethal_equivalents(ds),
+                                        lethal_equivalents_fecundity=haploid_lethal_equivalents(df),
+                                        affected_survival_stages, kwargs...)
 end
 
 """
@@ -371,6 +411,219 @@ function genetic_summary(st::ParametricInbreedingState)
 end
 
 # ==============================================================================
+# 2b. Complementary Sex Determination (CSD) Diploid-Male Load (Zayed & Packer 2005)
+# ==============================================================================
+
+"""
+    csd_diploid_male_load(k_eff::Real; sex_ratio_female=0.5,
+                          penalty_scale=1.0) -> NamedTuple
+
+Compute single-locus Complementary Sex Determination (sl-CSD) diploid-male genetic load for
+a haplodiploid population with effective CSD allele number `k_eff >= 1` (or `Inf` for
+infinite allele diversity), primary fertilized/female egg proportion `sex_ratio_female ∈ [0, 1]`,
+and colony/reproductive severity multiplier `penalty_scale >= 0` (Zayed & Packer 2005):
+
+- `matched_mating_prob = 1 / k_eff`: probability that a fertilized diploid zygote is
+  homozygous at the CSD locus (producing a sterile/inviable diploid male).
+- `diploid_male_fraction = sex_ratio_female / k_eff`: fraction of total offspring that are
+  sterile diploid males.
+- `fecundity_factor = clamp(1 - penalty_scale * diploid_male_fraction, 0, 1)`: multiplicative
+  colony/reproductive fecundity factor (use `sex_ratio_female = 1.0` for female-only matrix
+  models or `penalty_scale = 2.0` when matched-mating colonies suffer complete failure).
+- `load = 1 - fecundity_factor`: realized CSD fecundity load in `[0, 1]`.
+
+Returns `(; k_eff, matched_mating_prob, diploid_male_fraction, fecundity_factor, load)`.
+"""
+function csd_diploid_male_load(k_eff::Real; sex_ratio_female::Real=0.5,
+                               penalty_scale::Real=1.0)
+    k = Float64(k_eff)
+    (!isnan(k) && k >= 1.0) ||
+        throw(GeneticsDomainError(:k_eff, k_eff,
+                                  "effective CSD allele number k_eff must be >= 1.0 (or Inf)"))
+    sf = _check_prob(sex_ratio_female, :sex_ratio_female; errtype=GeneticsDomainError)
+    ps = _check_nonneg(penalty_scale, :penalty_scale; errtype=GeneticsDomainError)
+    p_match = isinf(k) ? 0.0 : (1.0 / k)
+    dm_frac = sf * p_match
+    fec_fac = clamp(1.0 - ps * dm_frac, 0.0, 1.0)
+    return (; k_eff=k, matched_mating_prob=p_match, diploid_male_fraction=dm_frac,
+            fecundity_factor=fec_fac, load=1.0 - fec_fac)
+end
+
+"""
+    CSDDiploidMaleCoupling(; initial_alleles=10.0, sex_ratio_female=0.5,
+                           penalty_scale=1.0, ne_nc_ratio=0.2,
+                           ne_definition=ProportionalEffectiveSize(ne_nc_ratio),
+                           generation_length=1.0, initial_inbreeding=0.0,
+                           donor_alleles=initial_alleles)
+
+Pluggable eco-evolutionary genetic coupling (`<: AbstractGeneticCoupling`) modelling the
+Zayed & Packer (2005) **diploid male extinction vortex** in haplodiploid species with
+single-locus Complementary Sex Determination (CSD).
+
+Tracks effective CSD allele number ``k_{\\text{eff}} \\ge 1`` under Wright–Fisher drift from
+any pluggable `EcologicalInterfaces.AbstractEffectiveSizeDefinition` `ne_definition` (such as
+`EffectivePopulationSize.HaplodiploidEffectiveSize()` or `ProportionalEffectiveSize`):
+
+```math
+H_t = 1 - \\frac{1}{k_{\\text{eff},t}}, \\qquad
+H_{t+1} = H_t \\left(1 - \\frac{1}{2 N_{e,t}}\\right)^{1/G}, \\qquad
+k_{\\text{eff},t+1} = \\frac{1}{1 - H_{t+1}}.
+```
+
+CSD diploid-male production imposes a multiplicative colony fecundity penalty via
+[`genetic_fecundity_factor`](@ref) (computed by [`csd_diploid_male_load`](@ref)) while
+leaving baseline survival unaffected (`genetic_fitness_factor == 1.0`). Unrelated donor
+gene flow ([`apply_gene_flow!`](@ref)) replenishes ``k_{\\text{eff}}`` by admixing
+resident CSD homozygosity ``1 / k_{\\text{eff}}`` with unrelated donor homozygosity
+``1 / \\text{donor\\_alleles}``:
+``J' = (1 - m)^2 / k_{\\text{eff}} + m^2 / k_{\\text{donor}}``.
+"""
+struct CSDDiploidMaleCoupling{D<:AbstractEffectiveSizeDefinition} <: AbstractGeneticCoupling
+    initial_alleles::Float64
+    sex_ratio_female::Float64
+    penalty_scale::Float64
+    ne_nc_ratio::Float64
+    ne_definition::D
+    generation_length::Float64
+    initial_inbreeding::Float64
+    donor_alleles::Float64
+end
+
+function CSDDiploidMaleCoupling(; initial_alleles::Real=10.0, sex_ratio_female::Real=0.5,
+                                penalty_scale::Real=1.0, ne_nc_ratio::Real=0.2,
+                                ne_definition::Union{Nothing,
+                                                     AbstractEffectiveSizeDefinition}=nothing,
+                                generation_length::Real=1.0, initial_inbreeding::Real=0.0,
+                                donor_alleles::Union{Nothing,Real}=nothing)
+    k0 = Float64(initial_alleles)
+    (isfinite(k0) && k0 >= 1.0) ||
+        throw(GeneticsDomainError(:initial_alleles, initial_alleles,
+                                  "initial_alleles must be finite and >= 1.0"))
+    sf = _check_prob(sex_ratio_female, :sex_ratio_female; errtype=GeneticsDomainError)
+    ps = _check_nonneg(penalty_scale, :penalty_scale; errtype=GeneticsDomainError)
+    r_ne = _check_prob(ne_nc_ratio, :ne_nc_ratio; strict_lower=true,
+                       errtype=GeneticsDomainError)
+    eff_def = ne_definition === nothing ? ProportionalEffectiveSize(r_ne) : ne_definition
+    eff_ratio = eff_def isa ProportionalEffectiveSize ? eff_def.rho :
+                (eff_def isa TemporalHarmonicEffectiveSize &&
+                 eff_def.inner isa ProportionalEffectiveSize ? eff_def.inner.rho : r_ne)
+    G = _check_pos(generation_length, :generation_length; errtype=GeneticsDomainError)
+    F0 = _check_prob(initial_inbreeding, :initial_inbreeding; strict_upper=true,
+                     errtype=GeneticsDomainError)
+    kd = if donor_alleles === nothing
+        k0
+    else
+        v = Float64(donor_alleles)
+        (!isnan(v) && v >= 1.0) ||
+            throw(GeneticsDomainError(:donor_alleles, donor_alleles,
+                                      "donor_alleles must be >= 1.0 (or Inf)"))
+        v
+    end
+    return CSDDiploidMaleCoupling{typeof(eff_def)}(k0, sf, ps, eff_ratio, eff_def, G, F0,
+                                                   kd)
+end
+
+function baseline_coupling(c::CSDDiploidMaleCoupling)
+    return CSDDiploidMaleCoupling(; initial_alleles=c.initial_alleles,
+                                  sex_ratio_female=c.sex_ratio_female, penalty_scale=0.0,
+                                  ne_nc_ratio=c.ne_nc_ratio, ne_definition=c.ne_definition,
+                                  generation_length=c.generation_length,
+                                  initial_inbreeding=c.initial_inbreeding,
+                                  donor_alleles=c.donor_alleles)
+end
+
+"""
+    CSDDiploidMaleState <: AbstractGeneticState
+
+Mutable per-replicate genetic state for [`CSDDiploidMaleCoupling`](@ref), tracking current
+effective CSD allele number `k_eff`, pedigree inbreeding `F`, effective population size
+`Ne`, pluggable `ne_definition`, per-step effective-size history `ne_history`, and CSD
+penalty parameters.
+"""
+mutable struct CSDDiploidMaleState{D<:AbstractEffectiveSizeDefinition} <:
+               AbstractGeneticState
+    k_eff::Float64
+    F::Float64
+    Ne::Float64
+    sex_ratio_female::Float64
+    penalty_scale::Float64
+    ne_nc_ratio::Float64
+    ne_definition::D
+    ne_history::Vector{Float64}
+    inv_G::Float64
+    donor_alleles::Float64
+end
+
+function init_genetic_state(c::CSDDiploidMaleCoupling{D}, n0::Real,
+                            ::AbstractRNG) where {D<:AbstractEffectiveSizeDefinition}
+    ne0 = _eval_step_ne(c.ne_definition, Float64(n0), c.ne_nc_ratio)
+    return CSDDiploidMaleState{D}(c.initial_alleles, c.initial_inbreeding, ne0,
+                                  c.sex_ratio_female, c.penalty_scale, c.ne_nc_ratio,
+                                  c.ne_definition, Float64[ne0], 1.0 / c.generation_length,
+                                  c.donor_alleles)
+end
+
+@inline genetic_fitness_factor(::CSDDiploidMaleState) = 1.0
+
+@inline function genetic_fecundity_factor(st::CSDDiploidMaleState)
+    return csd_diploid_male_load(st.k_eff; sex_ratio_female=st.sex_ratio_female,
+                                 penalty_scale=st.penalty_scale).fecundity_factor
+end
+
+function step_genetics!(st::CSDDiploidMaleState, census_size::Real, ::AbstractRNG)
+    nc = Float64(census_size)
+    if nc <= 0.0
+        st.Ne = 0.0
+        return st
+    end
+    ne_step = _eval_step_ne(st.ne_definition, nc, st.ne_nc_ratio)
+    push!(st.ne_history, ne_step)
+    F_prev = st.F
+    if isfinite(ne_step)
+        ret = (1.0 - 1.0 / (2.0 * ne_step))^st.inv_G
+        st.F = 1.0 - (1.0 - st.F) * ret
+        H_next = (1.0 - 1.0 / st.k_eff) * ret
+        st.k_eff = H_next <= 0.0 ? 1.0 : max(1.0, 1.0 / (1.0 - H_next))
+    end
+    if st.ne_definition isa InbreedingEffectiveSize
+        est = effective_size(st.ne_definition, F_prev, st.F)
+        st.Ne = isfinite(est.value) ? est.value : ne_step
+    elseif st.ne_definition isa TemporalHarmonicEffectiveSize
+        est = effective_size(st.ne_definition, st.ne_history)
+        st.Ne = isfinite(est.value) ? est.value : ne_step
+    else
+        st.Ne = ne_step
+    end
+    return st
+end
+
+function apply_gene_flow!(st::CSDDiploidMaleState, n_migrants::Real, census_size::Real,
+                          ::AbstractRNG; outbreeding_penalty::Real=0.0)
+    nm = _check_nonneg(n_migrants, :n_migrants; errtype=GeneticsDomainError)
+    nc = _check_nonneg(census_size, :census_size; errtype=GeneticsDomainError)
+    δ = _check_prob(outbreeding_penalty, :outbreeding_penalty; strict_upper=true,
+                    errtype=GeneticsDomainError)
+    (nm == 0.0 || (nc + nm) <= 0.0) && return 1.0
+    m_frac = nm / (nc + nm)
+    st.F = (1.0 - m_frac)^2 * st.F
+    j_res = 1.0 / st.k_eff
+    j_don = isinf(st.donor_alleles) ? 0.0 : (1.0 / st.donor_alleles)
+    j_new = clamp((1.0 - m_frac)^2 * j_res + (m_frac * m_frac) * j_don, 1e-15, 1.0)
+    st.k_eff = max(1.0, 1.0 / j_new)
+    st.Ne = _eval_step_ne(st.ne_definition, nc + nm, st.ne_nc_ratio)
+    return 1.0 - 2.0 * m_frac * (1.0 - m_frac) * δ
+end
+
+function genetic_summary(st::CSDDiploidMaleState)
+    ld = csd_diploid_male_load(st.k_eff; sex_ratio_female=st.sex_ratio_female,
+                               penalty_scale=st.penalty_scale)
+    return (; F=st.F, Ne=st.Ne, fitness_factor=ld.fecundity_factor,
+            fecundity_factor=ld.fecundity_factor, k_eff=st.k_eff,
+            matched_mating_prob=ld.matched_mating_prob,
+            diploid_male_fraction=ld.diploid_male_fraction)
+end
+
+# ==============================================================================
 # 3. Extinction Vortex Specification & Simulation
 # ==============================================================================
 
@@ -479,7 +732,8 @@ Random Numbers demographic baseline without inbreeding depression.
   mean and median hitting times among extinct vortex replicates.
 - `mean_abundance::Vector{Float64}`: mean census abundance ``\\bar{N}(t)``.
 - `mean_inbreeding::Vector{Float64}`: mean inbreeding coefficient ``\\bar{F}(t)`` across
-  surviving replicates.
+  surviving replicates (carrying forward the last-extant mean inbreeding if all replicates
+  go extinct).
 - `mean_ne::Vector{Float64}`: mean effective population size ``\\bar{N}_e(t)`` across
   surviving replicates.
 - `mean_fitness_factor::Vector{Float64}`: mean genetic survival fitness multiplier across
@@ -558,6 +812,7 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
     total_events = 0
     total_migrants_all = 0.0
     recovered_count = 0
+    F0_sum = 0.0
 
     @inbounds for rep in 1:n_reps
         env_rng = Xoshiro(hash((base_seed, rep, UInt64(0x9e3779b97f4a7c15))))
@@ -580,6 +835,7 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
         gstate = init_genetic_state(genetics, init_tot, gen_rng)
         gs0 = genetic_summary(gstate)
         F_curr = Float64(gs0.F)
+        F0_sum += F_curr
 
         tot_mat[rep, 1] = init_tot
         if init_tot > 0.0
@@ -677,6 +933,7 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
     mean_F = Vector{Float64}(undef, horizon + 1)
     mean_Ne = Vector{Float64}(undef, horizon + 1)
     mean_fit = Vector{Float64}(undef, horizon + 1)
+    F0_fallback = F0_sum / n_reps
     @inbounds for idx in 1:(horizon + 1)
         cnt = gen_cnt[idx]
         if cnt > 0
@@ -684,7 +941,7 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
             mean_Ne[idx] = Ne_sum[idx] / cnt
             mean_fit[idx] = fit_sum[idx] / cnt
         else
-            mean_F[idx] = NaN
+            mean_F[idx] = idx > 1 ? mean_F[idx - 1] : F0_fallback
             mean_Ne[idx] = NaN
             mean_fit[idx] = NaN
         end

@@ -6,18 +6,26 @@
 """
     LETHAL_EQUIVALENTS_JUVENILE = 6.29
 
-Empirical median diploid lethal equivalents ``B \\approx 6.29`` for juvenile survival to
-sexual maturity across wild vertebrate populations (O'Grady et al. 2006, *Biological
-Conservation* 133:42–51).
+Empirical median **diploid** lethal equivalents ``2B \\approx 6.29`` per diploid genome for
+juvenile survival to sexual maturity across wild vertebrate populations (O'Grady et al.
+2006, *Biological Conservation* 133:42–51).
+
+Under the Morton–Crow–Muller haploid-gamete survival equation ``w(F) = \\exp(-B F)``,
+convert a diploid estimate ``2B`` to haploid lethal equivalents ``B = (2B)/2`` (`3.145`)
+using [`haploid_lethal_equivalents`](@ref) or construct a juvenile-only coupling with
+[`from_diploid_lethal_equivalents`](@ref). Retained at `6.29` for backward compatibility.
 """
 const LETHAL_EQUIVALENTS_JUVENILE = 6.29
 
 """
     LETHAL_EQUIVALENTS_TOTAL = 12.3
 
-Empirical median total diploid lethal equivalents ``B \\approx 12.3`` across complete
-lifetime fitness in wild vertebrate populations (O'Grady et al. 2006, *Biological
-Conservation* 133:42–51).
+Empirical median total **diploid** lethal equivalents ``2B \\approx 12.3`` per diploid
+genome across complete lifetime fitness in wild vertebrate populations (O'Grady et al.
+2006, *Biological Conservation* 133:42–51).
+
+Convert to haploid gamete lethal equivalents ``B = (2B)/2 = 6.15`` with
+[`haploid_lethal_equivalents`](@ref). Retained at `12.3` for backward compatibility.
 """
 const LETHAL_EQUIVALENTS_TOTAL = 12.3
 
@@ -197,16 +205,35 @@ function inbreeding_trajectory(ne::Real, generations::Integer; F0::Real=0.0)
 end
 
 """
+    haploid_lethal_equivalents(two_B::Real) -> Float64
+
+Convert **diploid** lethal equivalents ``2B \\ge 0`` (per diploid genome, as reported in
+O'Grady et al. 2006 and most conservation-genetics meta-analyses) to **haploid** lethal
+equivalents ``B = (2B) / 2`` (per gamete) for direct insertion into the Morton–Crow–Muller
+inbreeding-depression equation ``w(F) = \\exp(-B F)``.
+
+For example, `haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE)` returns `3.145`.
+See also [`from_diploid_lethal_equivalents`](@ref).
+"""
+function haploid_lethal_equivalents(two_B::Real)
+    b2 = _check_nonneg(two_B, :two_B; errtype=GeneticsDomainError)
+    return b2 / 2.0
+end
+
+"""
     inbreeding_depression_factor(F::Real, B::Real=LETHAL_EQUIVALENTS_JUVENILE) -> Float64
 
 Morton–Crow–Muller (1956) / O'Grady et al. (2006) multiplicative fitness/survival factor
-under inbreeding coefficient `F ∈ [0, 1]` and diploid lethal equivalents `B >= 0`:
+under inbreeding coefficient `F ∈ [0, 1]` and exponent `B >= 0`:
 
 ```math
 w(F) = \\exp(-B \\cdot F).
 ```
 
-Defaults to `B = 6.29` (juvenile survival lethal equivalents; O'Grady et al. 2006).
+Defaults to `B = LETHAL_EQUIVALENTS_JUVENILE` (`6.29`) for backward compatibility. Note that
+O'Grady et al. (2006) report *diploid* lethal equivalents ``2B = 6.29``; when applying the
+strict Morton–Crow–Muller haploid-gamete parameterization, pass
+`B = haploid_lethal_equivalents(two_B)` (e.g. `3.145`).
 """
 function inbreeding_depression_factor(F::Real, B::Real=LETHAL_EQUIVALENTS_JUVENILE)
     f = _check_prob(F, :F; errtype=GeneticsDomainError)
@@ -469,7 +496,14 @@ function _simulate_ecoevo_core(eco::EcoEvoPVAModel; n0, horizon::Int, n_reps::In
         end
     end
 
-    mean_F = [F_cnt[i] > 0 ? F_sum[i] / F_cnt[i] : NaN for i in 1:(horizon + 1)]
+    mean_F = Vector{Float64}(undef, horizon + 1)
+    @inbounds for i in 1:(horizon + 1)
+        if F_cnt[i] > 0
+            mean_F[i] = F_sum[i] / F_cnt[i]
+        else
+            mean_F[i] = i > 1 ? mean_F[i - 1] : eco.initial_inbreeding
+        end
+    end
     return _summarize_pva_runs(tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx,
                                conf, q_probs, store_trajectories, mean_F)
 end
@@ -694,8 +728,10 @@ function assisted_gene_flow(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
                                      migrant_schedule=sched, migrant_stage=ms,
                                      outbreeding_penalty=δ)
     red = base_res.final_extinction_prob - resc_res.final_extinction_prob
-    f_base = base_res.mean_inbreeding === nothing ? NaN : base_res.mean_inbreeding[end]
-    f_resc = resc_res.mean_inbreeding === nothing ? NaN : resc_res.mean_inbreeding[end]
+    f_base = base_res.mean_inbreeding === nothing ? eco.initial_inbreeding :
+             base_res.mean_inbreeding[end]
+    f_resc = resc_res.mean_inbreeding === nothing ? eco.initial_inbreeding :
+             resc_res.mean_inbreeding[end]
     return AssistedGeneFlowResult(base_res, resc_res, mtimes, nmigs, ms, δ, red, f_base,
                                   f_resc)
 end
