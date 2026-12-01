@@ -40,9 +40,16 @@ Provides:
 module PopulationViability
 
 using Distributions: Beta, Binomial, Chisq, Poisson, TDist, quantile
-using EcologicalInterfaces: EcologicalInterfaces, NoIntervention, apply_action,
-                            draw_weights, no_intervention, outcome, parameter_draws,
-                            simulate, with_parameters
+using EcologicalInterfaces: EcologicalInterfaces, AbstractEffectiveSizeDefinition,
+                            AbstractResilienceDefinition, AdditiveVarianceEffectiveSize,
+                            CriticalSpeedResilience, EffectiveSizeEstimate,
+                            EvolutionaryRescueResilience, InbreedingEffectiveSize,
+                            NoIntervention, PersistenceResilience,
+                            ProportionalEffectiveSize, RecoveryDebtResilience,
+                            ResilienceEstimate, TemporalHarmonicEffectiveSize,
+                            apply_action, cumulative_effective_size, draw_weights,
+                            effective_size, evaluate_resilience, no_intervention, outcome,
+                            parameter_draws, simulate, with_parameters
 using LinearAlgebra: Diagonal, I, Symmetric, cholesky, eigen, eigvals, issuccess
 using Logging: @warn
 using Optim: Optim
@@ -67,6 +74,16 @@ export LETHAL_EQUIVALENTS_JUVENILE, LETHAL_EQUIVALENTS_TOTAL
 export InbreedingTrajectory, GeneticRescueResult, EcoEvoPVAModel, AssistedGeneFlowResult
 export effective_population_size, ne_nc_ratio, inbreeding_trajectory,
        inbreeding_depression_factor, genetic_rescue_effect, assisted_gene_flow
+export AbstractGeneticCoupling, AbstractGeneticState, NoGeneticCoupling,
+       ParametricInbreedingCoupling, ParametricInbreedingState
+export init_genetic_state, step_genetics!, genetic_fitness_factor,
+       genetic_fecundity_factor, apply_gene_flow!, genetic_summary, baseline_coupling
+export ExtinctionVortexSpec, ExtinctionVortexResult, simulate_extinction_vortex,
+       extinction_vortex_pva
+export GeneticRescueSpec, GeneticRescuePolicyResult, simulate_genetic_rescue,
+       genetic_rescue_pva
+export MovingOptimumPVAModel, MovingOptimumPVAResult, simulate_moving_optimum,
+       moving_optimum_critical_speed
 
 # MVP & IUCN Criterion E
 export MVPResult, IUCNCriterionEResult
@@ -87,6 +104,8 @@ include("utils.jl")
 include("count_pva.jl")
 include("mechanistic_pva.jl")
 include("genetics.jl")
+include("eco_evo_coupling.jl")
+include("moving_optimum_resilience.jl")
 include("mvp_iucn.jl")
 include("recovery_eradication.jl")
 include("interfaces.jl")

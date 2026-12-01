@@ -8,8 +8,9 @@ bridging `PopulationViability.jl` to `ResilienceCore.jl`.
 """
 module PopulationViabilityResilienceCoreExt
 
-using PopulationViability: AssistedGeneFlowResult, DennisPVAFit, IUCNCriterionEResult,
-                           MVPResult, PVADomainError, PVAResult, QuasiExtinctionCDF,
+using PopulationViability: AssistedGeneFlowResult, DennisPVAFit, ExtinctionVortexResult,
+                           GeneticRescuePolicyResult, IUCNCriterionEResult, MVPResult,
+                           PVADomainError, PVAResult, QuasiExtinctionCDF,
                            ReganStoppingResult, RoutStoppingResult, StateSpacePVAFit,
                            TranslocationResult
 using ResilienceCore: ResilienceCore, CoarseningBound, DerivationEvent, ModelLedger,
@@ -309,8 +310,52 @@ function ResilienceCore.derivation_events(res::RoutStoppingResult;
                                            note="Rout et al. (2009/2014) Bayesian eradication stop n*=$(res.required_surveys) surveys (P(erad)=$(round(res.posterior_eradicated_at_stop; digits=4)))")]
 end
 
-const _LEDGER_TYPES = Union{AssistedGeneFlowResult,DennisPVAFit,IUCNCriterionEResult,
-                            MVPResult,PVAResult,QuasiExtinctionCDF,ReganStoppingResult,
+function ResilienceCore.derivation_events(res::ExtinctionVortexResult;
+                                          model_name::Symbol=:extinction_vortex)
+    cb = coarsening_bound(res.vortex)
+    return DerivationEvent[DerivationEvent(:derive, model_name;
+                                           inputs=Symbol[:mechanistic_pva_model,
+                                                         :genetic_coupling],
+                                           witness=Dict{Symbol,Any}(:final_extinction_prob =>
+                                                                        res.final_extinction_prob,
+                                                                    :baseline_extinction_prob =>
+                                                                        res.baseline_extinction_prob,
+                                                                    :vortex_acceleration_ratio =>
+                                                                        res.vortex_acceleration_ratio,
+                                                                    :final_inbreeding =>
+                                                                        res.mean_inbreeding[end]),
+                                           verification=:checked_runtime,
+                                           error_bound=cb.error_bound,
+                                           note="Extinction vortex P_ext=$(round(res.final_extinction_prob; digits=4)) vs baseline $(round(res.baseline_extinction_prob; digits=4))")]
+end
+
+function ResilienceCore.derivation_events(res::GeneticRescuePolicyResult;
+                                          model_name::Symbol=:genetic_rescue_policy)
+    cb = coarsening_bound(res.rescued)
+    return DerivationEvent[DerivationEvent(:intervene, model_name;
+                                           inputs=Symbol[:mechanistic_pva_model,
+                                                         :genetic_coupling,
+                                                         :rescue_policy],
+                                           witness=Dict{Symbol,Any}(:baseline_extinction_prob =>
+                                                                        res.baseline_extinction_prob,
+                                                                    :rescued_extinction_prob =>
+                                                                        res.rescued_extinction_prob,
+                                                                    :extinction_prob_reduction =>
+                                                                        res.extinction_prob_reduction,
+                                                                    :rescued_recovery_prob =>
+                                                                        res.rescued_recovery_prob,
+                                                                    :inbreeding_reduction =>
+                                                                        res.inbreeding_reduction,
+                                                                    :mean_rescue_events =>
+                                                                        res.mean_rescue_events),
+                                           verification=:checked_runtime,
+                                           error_bound=cb.error_bound,
+                                           note="Genetic rescue reduced P_ext by $(round(res.extinction_prob_reduction; digits=4)) (recovery=$(round(res.rescued_recovery_prob; digits=4)))")]
+end
+
+const _LEDGER_TYPES = Union{AssistedGeneFlowResult,DennisPVAFit,ExtinctionVortexResult,
+                            GeneticRescuePolicyResult,IUCNCriterionEResult,MVPResult,
+                            PVAResult,QuasiExtinctionCDF,ReganStoppingResult,
                             RoutStoppingResult,StateSpacePVAFit,TranslocationResult}
 
 function ResilienceCore.derivation_ledger(res::_LEDGER_TYPES;

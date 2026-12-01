@@ -199,11 +199,14 @@ using EcologicalMonitoring: DynamicOccupancyData, OccupancyData, fit_dynamic_occ
         eco = EcoEvoPVAModel(m; lethal_equivalents_survival=6.29)
         agf = assisted_gene_flow(eco; n0=30, horizon=20, migrant_times=[5, 10],
                                  n_migrants=5, n_reps=100, rng=Xoshiro(4))
+        evx = extinction_vortex_pva(eco; n0=30, horizon=20, n_reps=100, rng=Xoshiro(6))
+        grp = genetic_rescue_pva(eco; n0=30, horizon=20, migrant_times=[5, 10],
+                                 pulse_size=5, n_reps=100, rng=Xoshiro(7))
         tr = simulate_translocation(m; recipient_n0=0, release_times=[1, 2],
                                     release_sizes=10, horizon=20, n_reps=100,
                                     rng=Xoshiro(5))
 
-        for obj in (dfit, ssfit, cdf_b, res, mvp, iucn, reg, rt, agf, tr)
+        for obj in (dfit, ssfit, cdf_b, res, mvp, iucn, reg, rt, agf, evx, grp, tr)
             evs = derivation_events(obj)
             @test !isempty(evs)
             @test all(e -> e isa DerivationEvent, evs)

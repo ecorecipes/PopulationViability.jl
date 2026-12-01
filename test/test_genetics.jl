@@ -1,6 +1,49 @@
 # Unit tests for conservation genetics, inbreeding trajectories, O'Grady lethal equivalents,
 # coupled EcoEvoPVAModel extinction vortex, and genetic rescue / assisted gene flow.
 
+struct _ToyGeneticCoupling <: AbstractGeneticCoupling
+    decay::Float64
+end
+
+mutable struct _ToyGeneticState <: AbstractGeneticState
+    F::Float64
+    Ne::Float64
+    decay::Float64
+end
+
+function PopulationViability.init_genetic_state(c::_ToyGeneticCoupling, n0::Real,
+                                                ::AbstractRNG)
+    return _ToyGeneticState(0.0, Float64(n0), c.decay)
+end
+
+function PopulationViability.step_genetics!(s::_ToyGeneticState, n::Real, ::AbstractRNG)
+    s.Ne = max(1.0, 0.5 * Float64(n))
+    s.F = min(0.99, s.F + s.decay * (1.0 - s.F))
+    return s
+end
+
+PopulationViability.genetic_fitness_factor(s::_ToyGeneticState) = exp(-5.0 * s.F)
+
+function PopulationViability.apply_gene_flow!(s::_ToyGeneticState, m::Real, n::Real,
+                                              ::AbstractRNG; outbreeding_penalty::Real=0.0)
+    frac = Float64(m) / (Float64(n) + Float64(m))
+    s.F *= (1.0 - frac)^2
+    return 1.0 - 2.0 * frac * (1.0 - frac) * Float64(outbreeding_penalty)
+end
+
+function PopulationViability.genetic_summary(s::_ToyGeneticState)
+    return (; F=s.F, Ne=s.Ne, fitness_factor=exp(-5.0 * s.F))
+end
+
+struct _CustomFixedNeDef <: AbstractEffectiveSizeDefinition
+    ne_val::Float64
+end
+
+function EcologicalInterfaces.effective_size(def::_CustomFixedNeDef, ::Real)
+    return EffectiveSizeEstimate(def.ne_val, 1.0 - 1.0 / (2.0 * def.ne_val), def;
+                                 source=:imposed)
+end
+
 @testset "Conservation genetics and eco-evolutionary coupling" begin
     # 1. Effective population sizes
     @test isapprox(effective_population_size(; n_males=25, n_females=25), 50.0; atol=1e-12)
@@ -72,4 +115,232 @@
     @test :ne_nc_ratio in el_eco.parameters
     idx_b = findfirst(==(:lethal_equivalents_survival), el_eco.parameters)
     @test el_eco.extinction_sensitivity[idx_b] >= 0.0
+
+    # 7. ParametricInbreedingCoupling hook protocol & exact recurrence
+    coup = ParametricInbreedingCoupling(;
+                                        lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                                        lethal_equivalents_fecundity=1.0,
+                                        ne_nc_ratio=0.25, generation_length=1.0,
+                                        initial_inbreeding=0.05, purging_rate=0.5)
+    @test coup isa AbstractGeneticCoupling
+    @test isapprox(genetic_fitness_factor(coup, 0.2), exp(-6.29 * 0.2); atol=1e-12)
+    st = init_genetic_state(coup, 80, Xoshiro(1))
+    @test st isa AbstractGeneticState
+    @test st.F == 0.05
+    @test isapprox(st.Ne, 20.0; atol=1e-12)
+    @test isapprox(genetic_fitness_factor(st), exp(-6.29 * 0.05); atol=1e-12)
+    @test isapprox(genetic_fecundity_factor(st), exp(-1.0 * 0.05); atol=1e-12)
+    step_genetics!(st, 80, Xoshiro(2))
+    expected_F1 = 0.05 + (1.0 - 0.05) / (2.0 * 20.0)
+    @test isapprox(st.F, expected_F1; atol=1e-12)
+    # Purging decreases lethal equivalents monotonically with dF > 0
+    @test st.Bs < LETHAL_EQUIVALENTS_JUVENILE
+    @test st.Bf < 1.0
+    gs = genetic_summary(st)
+    @test isapprox(gs.F, expected_F1; atol=1e-12)
+    @test isapprox(gs.Ne, 20.0; atol=1e-12)
+    @test isapprox(gs.fitness_factor, genetic_fitness_factor(st); atol=1e-12)
+    # Gene flow reduces F via (1 - m)^2 F and applies outbreeding penalty
+    F_pre = st.F
+    out_m = apply_gene_flow!(st, 20, 80, Xoshiro(3); outbreeding_penalty=0.10)
+    @test isapprox(st.F, (1.0 - 0.2)^2 * F_pre; atol=1e-12)
+    @test isapprox(out_m, 1.0 - 2.0 * 0.2 * 0.8 * 0.10; atol=1e-12)
+
+    # Baseline coupling disables inbreeding depression cleanly
+    bc = baseline_coupling(coup)
+    bst = init_genetic_state(bc, 80, Xoshiro(1))
+    @test genetic_fitness_factor(bst) == 1.0
+    @test genetic_fecundity_factor(bst) == 1.0
+
+    # 8. ExtinctionVortexSpec & simulate_extinction_vortex / extinction_vortex_pva
+    # Joint demographic + environmental + catastrophe + Allee + inbreeding vortex
+    vortex_demo = StochasticPVAModel(U_vg, F_vg; stage_names=[:juvenile, :adult],
+                                     env_sd_survival=0.12, catastrophe_prob=0.02,
+                                     catastrophe_survival_mult=0.70,
+                                     density_dependence=:ceiling, carrying_capacity=200.0,
+                                     allee_threshold=5.0, allee_type=:weak)
+    vortex_gen = ParametricInbreedingCoupling(;
+                                              lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                                              ne_nc_ratio=0.22, generation_length=3.5,
+                                              affected_survival_stages=[1])
+    vspec = ExtinctionVortexSpec(vortex_demo; genetics=vortex_gen, n0=45, horizon=60,
+                                 n_reps=400, quasi_extinction_threshold=2)
+    vres = simulate_extinction_vortex(vspec; rng=Xoshiro(21))
+    @test vres isa ExtinctionVortexResult
+    @test length(vres.times) == 61
+    @test length(vres.mean_abundance) == 61
+    @test length(vres.mean_inbreeding) == 61
+    @test length(vres.mean_ne) == 61
+    @test length(vres.mean_fitness_factor) == 61
+    @test vres.final_extinction_prob > vres.baseline_extinction_prob + 0.08
+    @test vres.vortex_acceleration_ratio > 1.2
+    @test !isempty(vres.time_to_extinction)
+    @test isapprox(mean(vres.time_to_extinction), vres.mean_time_to_extinction; atol=1e-12)
+    @test Tables.istable(ExtinctionVortexResult)
+    @test length(Tables.rows(vres)) == 61
+    @test occursin("ExtinctionVortexResult", sprint(show, MIME"text/plain"(), vres))
+
+    # Convenience wrapper extinction_vortex_pva reproduces simulate_extinction_vortex
+    vres2 = extinction_vortex_pva(vortex_demo; genetics=vortex_gen, n0=45, horizon=60,
+                                  n_reps=400, quasi_extinction_threshold=2,
+                                  rng=Xoshiro(21))
+    @test vres2.final_extinction_prob == vres.final_extinction_prob
+    @test vres2.vortex_acceleration_ratio == vres.vortex_acceleration_ratio
+
+    # Purging reduces vortex severity relative to zero purging under CRN
+    vgen_purge = ParametricInbreedingCoupling(;
+                                              lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                                              ne_nc_ratio=0.22, generation_length=3.5,
+                                              purging_rate=2.0,
+                                              affected_survival_stages=[1])
+    vres_purge = extinction_vortex_pva(vortex_demo; genetics=vgen_purge, n0=45, horizon=60,
+                                       n_reps=400, quasi_extinction_threshold=2,
+                                       rng=Xoshiro(21))
+    @test vres_purge.final_extinction_prob <= vres.final_extinction_prob + 0.02
+
+    # 9. GeneticRescueSpec & simulate_genetic_rescue / genetic_rescue_pva
+    # (a) Periodic policy
+    rspec_per = GeneticRescueSpec(vortex_demo; genetics=vortex_gen, n0=45, horizon=60,
+                                  n_reps=400, quasi_extinction_threshold=2,
+                                  recovery_threshold=80.0, pulse_size=6, frequency=10,
+                                  start_time=10, migrant_stage=2)
+    rres_per = simulate_genetic_rescue(rspec_per; rng=Xoshiro(31))
+    @test rres_per isa GeneticRescuePolicyResult
+    @test rres_per.extinction_prob_reduction > 0.10
+    @test rres_per.inbreeding_reduction > 0.05
+    @test rres_per.rescued_recovery_prob >= rres_per.baseline_recovery_prob
+    @test rres_per.mean_rescue_events > 0.0
+    @test rres_per.mean_total_migrants > 0.0
+    @test Tables.istable(GeneticRescuePolicyResult)
+    @test length(Tables.rows(rres_per)) == 61
+    @test occursin("GeneticRescuePolicyResult", sprint(show, MIME"text/plain"(), rres_per))
+
+    # (b) Threshold-triggered rescue (triggered by low N or high F)
+    rres_trig = genetic_rescue_pva(vortex_demo; genetics=vortex_gen, n0=45, horizon=60,
+                                   n_reps=400, quasi_extinction_threshold=2,
+                                   recovery_threshold=80.0, pulse_size=6, trigger_n=30.0,
+                                   trigger_f=0.10, cooldown=8, max_events=6,
+                                   migrant_stage=2, rng=Xoshiro(32))
+    @test rres_trig.extinction_prob_reduction > 0.10
+    @test rres_trig.inbreeding_reduction > 0.03
+    @test 0.0 < rres_trig.mean_rescue_events <= 6.0
+
+    # 10. Custom third-party AbstractGeneticCoupling implementation (hook protocol check)
+    toy_vortex = extinction_vortex_pva(demo; genetics=_ToyGeneticCoupling(0.02), n0=35,
+                                       horizon=45, n_reps=200, affected_survival_stages=[1],
+                                       rng=Xoshiro(41))
+    @test toy_vortex.final_extinction_prob > toy_vortex.baseline_extinction_prob
+    @test isfinite(toy_vortex.mean_inbreeding[end]) && toy_vortex.mean_inbreeding[end] > 0.2
+    toy_rescue = genetic_rescue_pva(demo; genetics=_ToyGeneticCoupling(0.02), n0=35,
+                                    horizon=45, n_reps=200, pulse_size=8,
+                                    migrant_times=[8, 16, 24, 32], migrant_stage=2,
+                                    affected_survival_stages=[1], rng=Xoshiro(41))
+    @test toy_rescue.extinction_prob_reduction > 0.05
+    @test isfinite(toy_rescue.inbreeding_reduction) &&
+          toy_rescue.inbreeding_reduction > 0.05
+
+    # 11. Pluggable EcologicalInterfaces AbstractEffectiveSizeDefinition across workflows
+    for nedef in (ProportionalEffectiveSize(0.22), InbreedingEffectiveSize(),
+                  TemporalHarmonicEffectiveSize(ProportionalEffectiveSize(0.22);
+                                                exact=true),
+                  TemporalHarmonicEffectiveSize(ProportionalEffectiveSize(0.22);
+                                                exact=false), _CustomFixedNeDef(12.0))
+        cg = ParametricInbreedingCoupling(;
+                                          lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                                          ne_nc_ratio=0.22, ne_definition=nedef,
+                                          generation_length=3.5,
+                                          affected_survival_stages=[1])
+        vr = extinction_vortex_pva(vortex_demo; genetics=cg, n0=45, horizon=30, n_reps=100,
+                                   rng=Xoshiro(51))
+        @test isfinite(vr.final_extinction_prob)
+        @test isfinite(vr.mean_ne[1]) && vr.mean_ne[1] > 0.0
+    end
+
+    # effective_size verbs on PopulationViability types
+    est_tr_i = effective_size(InbreedingEffectiveSize(), tr)
+    @test est_tr_i isa EffectiveSizeEstimate
+    @test isapprox(est_tr_i.value, 25.0; rtol=1e-10)
+    est_tr_th = effective_size(TemporalHarmonicEffectiveSize(; exact=true), tr)
+    @test isapprox(est_tr_th.value, 25.0; rtol=1e-10)
+    est_vr_i = effective_size(InbreedingEffectiveSize(), vres)
+    @test est_vr_i isa EffectiveSizeEstimate && est_vr_i.value > 0.0
+    est_vr_th = effective_size(TemporalHarmonicEffectiveSize(; exact=true), vres)
+    @test est_vr_th isa EffectiveSizeEstimate && est_vr_th.value > 0.0
+    est_pva_prop = effective_size(ProportionalEffectiveSize(0.15), r0)
+    @test est_pva_prop.source === :imposed && est_pva_prop.value > 0.0
+
+    # 12. MovingOptimumPVAModel & EcologicalInterfaces.evaluate_resilience
+    mo = MovingOptimumPVAModel(; r_max=0.40, carrying_capacity=200.0, omega2=4.0, V_E=0.4,
+                               V_A0=0.6, V_M=0.01, optimum_speed=0.12, env_sd=0.05,
+                               ne_definition=ProportionalEffectiveSize(0.3))
+    c_crit = moving_optimum_critical_speed(mo)
+    expected_ccrit = (0.6 / 4.0) * sqrt(2.0 * 0.40 * 4.0 - 1.0)
+    @test isapprox(c_crit, expected_ccrit; atol=1e-12)
+    @test mo.optimum_speed < c_crit
+
+    # CriticalSpeedResilience
+    cs_est = evaluate_resilience(CriticalSpeedResilience(), mo)
+    @test cs_est isa ResilienceEstimate
+    @test cs_est.endpoint === :critical_speed
+    @test isapprox(cs_est.value, expected_ccrit; atol=1e-12)
+    @test cs_est.metadata.sustainable == true
+
+    # EvolutionaryRescueResilience: evolving population rescues viability vs non-evolving counterfactual!
+    er_est = evaluate_resilience(EvolutionaryRescueResilience(; horizon=60, threshold=2),
+                                 mo; n0=80, n_reps=250, rng=Xoshiro(61))
+    @test er_est isa ResilienceEstimate
+    @test er_est.endpoint === :evolutionary_rescue_probability
+    @test er_est.counterfactual !== nothing
+    @test er_est.value > er_est.counterfactual + 0.30
+    @test er_est.metadata.rescue_benefit > 0.30
+
+    # MovingOptimumPVAResult effective_size & Tables / show
+    mo_res = simulate_moving_optimum(mo; n0=80, horizon=40, n_reps=150, rng=Xoshiro(62))
+    @test Tables.istable(typeof(mo_res))
+    @test length(Tables.rows(mo_res)) == 41
+    @test occursin("MovingOptimumPVAResult", sprint(show, MIME"text/plain"(), mo_res))
+    est_mo_th = effective_size(TemporalHarmonicEffectiveSize(), mo_res)
+    @test est_mo_th isa EffectiveSizeEstimate && est_mo_th.value > 0.0
+    # Neutral V_A drift (V_M = 0) yields positive AdditiveVarianceEffectiveSize
+    mo_drift = MovingOptimumPVAModel(; r_max=0.40, carrying_capacity=120.0, omega2=10.0,
+                                     V_E=0.4, V_A0=0.6, V_M=0.0, optimum_speed=0.0,
+                                     ne_definition=ProportionalEffectiveSize(0.25))
+    mo_drift_res = simulate_moving_optimum(mo_drift; n0=80, horizon=25, n_reps=100,
+                                           include_counterfactual=false, rng=Xoshiro(63))
+    est_mo_av = effective_size(AdditiveVarianceEffectiveSize(), mo_drift_res)
+    @test est_mo_av isa EffectiveSizeEstimate && isfinite(est_mo_av.value) &&
+          est_mo_av.value > 0.0
+
+    # PersistenceResilience across models & fits
+    pr_demo = evaluate_resilience(PersistenceResilience(; horizon=40, threshold=2), demo;
+                                  n0=45, n_reps=200, rng=Xoshiro(71))
+    @test pr_demo.endpoint === :persistence_probability && 0.0 <= pr_demo.value <= 1.0
+    pr_vspec = evaluate_resilience(PersistenceResilience(; horizon=40, threshold=2), vspec;
+                                   rng=Xoshiro(72))
+    @test pr_vspec.counterfactual !== nothing &&
+          pr_vspec.value <= pr_vspec.counterfactual + 0.05
+    pr_pva = evaluate_resilience(PersistenceResilience(; horizon=30, threshold=1), r0)
+    @test isapprox(pr_pva.value, 1.0 - r0.extinction_prob[31]; atol=1e-12)
+    dfit = fit_dennis_pva(collect(1:10),
+                          [40.0, 42.0, 39.0, 44.0, 46.0, 43.0, 48.0, 50.0, 49.0, 52.0])
+    pr_den = evaluate_resilience(PersistenceResilience(; horizon=20, threshold=5), dfit;
+                                 n0=50)
+    @test isapprox(pr_den.value,
+                   1.0 - quasi_extinction_prob(dfit.mu, dfit.sigma2, 50, 5, 20);
+                   atol=1e-12)
+
+    # EvolutionaryRescueResilience on GeneticRescueSpec
+    er_gr = evaluate_resilience(EvolutionaryRescueResilience(; horizon=60, threshold=2),
+                                rspec_per; rng=Xoshiro(73))
+    @test er_gr.counterfactual !== nothing && er_gr.value > er_gr.counterfactual + 0.10
+
+    # RecoveryDebtResilience on PVAResult, ExtinctionVortexResult, GeneticRescuePolicyResult, MovingOptimumPVAResult
+    rd_v = evaluate_resilience(RecoveryDebtResilience(; normalized=true), vres)
+    @test rd_v.endpoint === :recovery_debt && rd_v.value >= 0.0
+    @test rd_v.counterfactual !== nothing && rd_v.value >= rd_v.counterfactual
+    rd_r = evaluate_resilience(RecoveryDebtResilience(; normalized=false), rres_per)
+    @test rd_r.counterfactual !== nothing && rd_r.value <= rd_r.counterfactual
+    rd_m = evaluate_resilience(RecoveryDebtResilience(; horizon=20, normalized=true),
+                               mo_res)
+    @test rd_m.value >= 0.0 && rd_m.counterfactual !== nothing
 end

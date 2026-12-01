@@ -427,6 +427,30 @@ function Tables.rows(r::TranslocationResult)
             for i in eachindex(r.recipient.times)]
 end
 
+Tables.istable(::Type{ExtinctionVortexResult}) = true
+Tables.rowaccess(::Type{ExtinctionVortexResult}) = true
+function Tables.rows(r::ExtinctionVortexResult)
+    return [(; time=r.times[i], extinction_prob=r.extinction_prob[i],
+             baseline_extinction_prob=r.baseline.extinction_prob[i],
+             mean_abundance=r.mean_abundance[i], mean_inbreeding=r.mean_inbreeding[i],
+             mean_ne=r.mean_ne[i], mean_fitness_factor=r.mean_fitness_factor[i])
+            for i in eachindex(r.times)]
+end
+
+Tables.istable(::Type{GeneticRescuePolicyResult}) = true
+Tables.rowaccess(::Type{GeneticRescuePolicyResult}) = true
+function Tables.rows(r::GeneticRescuePolicyResult)
+    return [(; time=r.times[i],
+             baseline_extinction_prob=r.baseline.extinction_prob[i],
+             rescued_extinction_prob=r.rescued.extinction_prob[i],
+             baseline_mean_abundance=r.baseline.mean_abundance[i],
+             rescued_mean_abundance=r.rescued.mean_abundance[i],
+             baseline_inbreeding=r.mean_inbreeding_baseline[i],
+             rescued_inbreeding=r.mean_inbreeding_rescued[i],
+             baseline_ne=r.mean_ne_baseline[i], rescued_ne=r.mean_ne_rescued[i])
+            for i in eachindex(r.times)]
+end
+
 # ==============================================================================
 # 4. Plain-text Base.show formatting (no emojis, <= 80 columns)
 # ==============================================================================
@@ -555,5 +579,30 @@ function Base.show(io::IO, ::MIME"text/plain", r::TranslocationResult)
             r.source === nothing ? "" :
             ", P_ext(source) = " * _fmt_num(r.source.final_extinction_prob),
             ", P_ext(metapop) = ", _fmt_num(r.metapopulation_extinction_prob[end]))
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", r::ExtinctionVortexResult)
+    println(io, "ExtinctionVortexResult (horizon = ", r.vortex.horizon, ", n_reps = ",
+            r.vortex.n_reps, "):")
+    println(io, "  P_ext(vortex) = ", _fmt_num(r.final_extinction_prob),
+            ", P_ext(baseline) = ", _fmt_num(r.baseline_extinction_prob),
+            ", acceleration = ", _fmt_num(r.vortex_acceleration_ratio; digits=3), "x")
+    println(io, "  final mean N = ", _fmt_num(r.mean_abundance[end]; digits=2),
+            ", final mean F = ", _fmt_num(r.mean_inbreeding[end]), ", final mean Ne = ",
+            _fmt_num(r.mean_ne[end]; digits=2))
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", r::GeneticRescuePolicyResult)
+    println(io, "GeneticRescuePolicyResult (horizon = ", r.rescued.horizon, ", n_reps = ",
+            r.rescued.n_reps, ", mean events = ",
+            _fmt_num(r.mean_rescue_events; digits=2), "):")
+    println(io, "  P_ext: ", _fmt_num(r.baseline_extinction_prob), " -> ",
+            _fmt_num(r.rescued_extinction_prob), " (reduction ",
+            _fmt_num(r.extinction_prob_reduction), ")")
+    println(io, "  P_rec: ", _fmt_num(r.baseline_recovery_prob), " -> ",
+            _fmt_num(r.rescued_recovery_prob), ", F reduction = ",
+            _fmt_num(r.inbreeding_reduction))
     return nothing
 end

@@ -72,6 +72,14 @@
     @test_throws GeneticsDomainError genetic_rescue_effect(0.2, 1.2)
     @test_throws GeneticsDomainError genetic_rescue_effect(0.2, 0.2;
                                                            outbreeding_penalty=1.0)
+    @test_throws GeneticsDomainError ParametricInbreedingCoupling(;
+                                                                  lethal_equivalents_survival=-1.0)
+    @test_throws GeneticsDomainError ParametricInbreedingCoupling(; ne_nc_ratio=0.0)
+    @test_throws GeneticsDomainError ParametricInbreedingCoupling(; purging_rate=-0.2)
+    @test_throws PVADomainError ExtinctionVortexSpec(m; n0=20, horizon=0)
+    @test_throws PVADomainError GeneticRescueSpec(m; n0=20, horizon=10,
+                                                  migrant_times=[15])
+    @test_throws PVADomainError GeneticRescueSpec(m; n0=20, horizon=10, cooldown=0)
 
     # Stopping rule domain checks
     @test_throws PVADomainError regan_stopping_rule(0.0, 0.3, 100.0, 10000.0)

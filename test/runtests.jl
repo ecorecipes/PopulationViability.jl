@@ -1,11 +1,18 @@
 using Test
 using PopulationViability
-using EcologicalInterfaces: EcologicalInterfaces, AbstractUtility, NoIntervention,
-                            apply_action, draw_weights, no_intervention, outcome,
+using EcologicalInterfaces: EcologicalInterfaces, AbstractEffectiveSizeDefinition,
+                            AbstractUtility, AdditiveVarianceEffectiveSize,
+                            CriticalSpeedResilience, EffectiveSizeEstimate,
+                            EvolutionaryRescueResilience, InbreedingEffectiveSize,
+                            NoIntervention, PersistenceResilience,
+                            ProportionalEffectiveSize, RecoveryDebtResilience,
+                            ResilienceEstimate, TemporalHarmonicEffectiveSize,
+                            apply_action, draw_weights, effective_size,
+                            evaluate_resilience, no_intervention, outcome,
                             parameter_draws, simulate, with_parameters
 using JSON: JSON
 using LinearAlgebra: I
-using Random: Xoshiro
+using Random: AbstractRNG, Xoshiro
 using Statistics: mean, median, quantile, std
 using Tables: Tables
 
