@@ -8,7 +8,7 @@ provides `PVAUtil <: EcologicalInterfaces.AbstractUtility`, `pva_decision_proble
 module PopulationViabilityDecisionAnalysisExt
 
 using DecisionAnalysis: DecisionAnalysis, DecisionProblem, SampleBelief, outcomes,
-                        payoff_table
+    payoff_table
 using EcologicalInterfaces: AbstractUtility
 using PopulationViability: PVADomainError, PVAScenarioProblem, TranslocationScenarioProblem
 
@@ -21,7 +21,7 @@ objective in `DecisionAnalysis.jl`. Construct via [`pva_utility`](@ref).
 """
 struct PVAUtil{F} <: AbstractUtility
     metric::Symbol
-    weights::Union{Nothing,Vector{Pair{Symbol,Float64}}}
+    weights::Union{Nothing, Vector{Pair{Symbol, Float64}}}
     fn::F
     scale::Float64
     benefit_key::Symbol
@@ -33,30 +33,56 @@ function (u::PVAUtil)(o::NamedTuple)
     if u.metric === :custom
         return u.scale * Float64(u.fn(o))
     elseif u.metric === :weighted
+        ws = u.weights
+        ws === nothing &&
+            throw(
+            PVADomainError(
+                :weights, nothing,
+                "PVAUtil with metric = :weighted requires weights"
+            )
+        )
         acc = 0.0
-        for (k, w) in u.weights
+        for (k, w) in ws
             haskey(o, k) ||
-                throw(PVADomainError(:outcome, k,
-                                     "outcome tuple missing required metric :$k (available: $(keys(o)))"))
+                throw(
+                PVADomainError(
+                    :outcome, k,
+                    "outcome tuple missing required metric :$k (available: $(keys(o)))"
+                )
+            )
             acc += w * Float64(o[k])
         end
         return u.scale * acc
     elseif u.metric === :net_benefit
         haskey(o, u.benefit_key) ||
-            throw(PVADomainError(:outcome, u.benefit_key,
-                                 "outcome tuple missing benefit metric :$(u.benefit_key)"))
+            throw(
+            PVADomainError(
+                :outcome, u.benefit_key,
+                "outcome tuple missing benefit metric :$(u.benefit_key)"
+            )
+        )
         cost_val = haskey(o, :cost) ? Float64(o.cost) : 0.0
-        return u.scale * (u.benefit_weight * Float64(o[u.benefit_key]) -
-                          u.cost_weight * cost_val)
+        return u.scale * (
+            u.benefit_weight * Float64(o[u.benefit_key]) -
+                u.cost_weight * cost_val
+        )
     elseif u.metric === :extinction_risk
         haskey(o, :extinction_risk) ||
-            throw(PVADomainError(:outcome, :extinction_risk,
-                                 "outcome tuple missing :extinction_risk"))
+            throw(
+            PVADomainError(
+                :outcome, :extinction_risk,
+                "outcome tuple missing :extinction_risk"
+            )
+        )
         return -u.scale * Float64(o.extinction_risk)
     else
         haskey(o, u.metric) ||
-            throw(PVADomainError(:outcome, u.metric,
-                                 "outcome tuple missing metric :$(u.metric) (available: $(keys(o)))"))
+            throw(
+            PVADomainError(
+                :outcome, u.metric,
+                "outcome tuple missing metric :$(u.metric) (available: $(keys(o)))"
+            )
+        )
         return u.scale * Float64(o[u.metric])
     end
 end
@@ -68,20 +94,30 @@ function Base.show(io::IO, u::PVAUtil)
     return nothing
 end
 
-function _pva_utility(metric::Symbol=:persistence; weights=nothing, fn=nothing,
-                      scale::Real=1.0, benefit_key::Symbol=:persistence,
-                      benefit_weight::Real=1.0, cost_weight::Real=1.0)
+function _pva_utility(
+        metric::Symbol = :persistence; weights = nothing, fn = nothing,
+        scale::Real = 1.0, benefit_key::Symbol = :persistence,
+        benefit_weight::Real = 1.0, cost_weight::Real = 1.0
+    )
     sc = Float64(scale)
     (isfinite(sc) && sc > 0.0) ||
         throw(PVADomainError(:scale, scale, "utility scale must be finite and > 0"))
     bw = Float64(benefit_weight)
     cw = Float64(cost_weight)
     isfinite(bw) ||
-        throw(PVADomainError(:benefit_weight, benefit_weight,
-                             "benefit_weight must be finite"))
+        throw(
+        PVADomainError(
+            :benefit_weight, benefit_weight,
+            "benefit_weight must be finite"
+        )
+    )
     (isfinite(cw) && cw >= 0.0) ||
-        throw(PVADomainError(:cost_weight, cost_weight,
-                             "cost_weight must be finite and >= 0"))
+        throw(
+        PVADomainError(
+            :cost_weight, cost_weight,
+            "cost_weight must be finite and >= 0"
+        )
+    )
     if metric === :custom
         fn === nothing &&
             throw(ArgumentError("metric = :custom requires keyword argument `fn`"))
@@ -89,7 +125,7 @@ function _pva_utility(metric::Symbol=:persistence; weights=nothing, fn=nothing,
     elseif metric === :weighted
         weights === nothing &&
             throw(ArgumentError("metric = :weighted requires keyword argument `weights`"))
-        pairs_vec = Pair{Symbol,Float64}[]
+        pairs_vec = Pair{Symbol, Float64}[]
         for (k, v) in pairs(weights)
             fv = Float64(v)
             isfinite(fv) || throw(PVADomainError(:weights, v, "weights must be finite"))
@@ -115,9 +151,11 @@ function _normalize_actions(actions)
     end
 end
 
-function _build_decision_problem(prob, actions; draws=nothing, utility::AbstractUtility,
-                                 replicates::Integer=1, seed::Integer=1, baseline=nothing,
-                                 feasible=nothing)
+function _build_decision_problem(
+        prob, actions; draws = nothing, utility::AbstractUtility,
+        replicates::Integer = 1, seed::Integer = 1, baseline = nothing,
+        feasible = nothing
+    )
     act_pairs = _normalize_actions(actions)
     belief = if draws === nothing
         SampleBelief([prob.parameters])
@@ -126,28 +164,38 @@ function _build_decision_problem(prob, actions; draws=nothing, utility::Abstract
     else
         SampleBelief(draws)
     end
-    tbl = outcomes(prob, act_pairs, belief; replicates=Int(replicates), seed=Int(seed),
-                   on_error=:throw)
+    tbl = outcomes(
+        prob, act_pairs, belief; replicates = Int(replicates), seed = Int(seed),
+        on_error = :throw
+    )
     payoff = payoff_table(tbl, utility)
     base_sym = baseline === nothing ? first(payoff.actions) : Symbol(baseline)
-    return DecisionProblem(payoff, SampleBelief(tbl); feasible, baseline=base_sym)
+    return DecisionProblem(payoff, SampleBelief(tbl); feasible, baseline = base_sym)
 end
 
-function _pva_decision_problem(prob::PVAScenarioProblem, actions; draws=nothing,
-                               utility::AbstractUtility=_pva_utility(:persistence),
-                               replicates::Integer=1, seed::Integer=1, baseline=nothing,
-                               feasible=nothing)
-    return _build_decision_problem(prob, actions; draws, utility, replicates, seed,
-                                   baseline, feasible)
+function _pva_decision_problem(
+        prob::PVAScenarioProblem, actions; draws = nothing,
+        utility::AbstractUtility = _pva_utility(:persistence),
+        replicates::Integer = 1, seed::Integer = 1, baseline = nothing,
+        feasible = nothing
+    )
+    return _build_decision_problem(
+        prob, actions; draws, utility, replicates, seed,
+        baseline, feasible
+    )
 end
 
-function _translocation_decision_problem(prob::TranslocationScenarioProblem, actions;
-                                         draws=nothing,
-                                         utility::AbstractUtility=_pva_utility(:metapopulation_persistence),
-                                         replicates::Integer=1, seed::Integer=1,
-                                         baseline=nothing, feasible=nothing)
-    return _build_decision_problem(prob, actions; draws, utility, replicates, seed,
-                                   baseline, feasible)
+function _translocation_decision_problem(
+        prob::TranslocationScenarioProblem, actions;
+        draws = nothing,
+        utility::AbstractUtility = _pva_utility(:metapopulation_persistence),
+        replicates::Integer = 1, seed::Integer = 1,
+        baseline = nothing, feasible = nothing
+    )
+    return _build_decision_problem(
+        prob, actions; draws, utility, replicates, seed,
+        baseline, feasible
+    )
 end
 
 end # module PopulationViabilityDecisionAnalysisExt

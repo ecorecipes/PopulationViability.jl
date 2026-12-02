@@ -1,15 +1,15 @@
 using Test
 using PopulationViability
 using EcologicalInterfaces: EcologicalInterfaces, AbstractEffectiveSizeDefinition,
-                            AbstractUtility, AdditiveVarianceEffectiveSize,
-                            CriticalSpeedResilience, EffectiveSizeEstimate,
-                            EvolutionaryRescueResilience, InbreedingEffectiveSize,
-                            NoIntervention, PersistenceResilience,
-                            ProportionalEffectiveSize, RecoveryDebtResilience,
-                            ResilienceEstimate, TemporalHarmonicEffectiveSize,
-                            apply_action, draw_weights, effective_size,
-                            evaluate_resilience, no_intervention, outcome,
-                            parameter_draws, simulate, with_parameters
+    AbstractUtility, AdditiveVarianceEffectiveSize,
+    CriticalSpeedResilience, EffectiveSizeEstimate,
+    EvolutionaryRescueResilience, InbreedingEffectiveSize,
+    NoIntervention, PersistenceResilience,
+    ProportionalEffectiveSize, RecoveryDebtResilience,
+    ResilienceEstimate, TemporalHarmonicEffectiveSize,
+    apply_action, draw_weights, effective_size,
+    evaluate_resilience, no_intervention, outcome,
+    parameter_draws, simulate, with_parameters
 using JSON: JSON
 using LinearAlgebra: I
 using Random: AbstractRNG, Xoshiro
@@ -29,4 +29,5 @@ using Tables: Tables
     include("test_extensions.jl")
     include("test_docstrings.jl")
     include("test_aqua.jl")
+    include("test_jet.jl")
 end

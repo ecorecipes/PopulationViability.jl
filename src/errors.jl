@@ -24,8 +24,10 @@ struct PVADomainError <: ViabilityError
 end
 
 function Base.showerror(io::IO, e::PVADomainError)
-    return print(io, "PVADomainError on `", e.field, "` (got ", repr(e.value), "): ",
-                 e.message)
+    return print(
+        io, "PVADomainError on `", e.field, "` (got ", repr(e.value), "): ",
+        e.message
+    )
 end
 
 """
@@ -45,8 +47,10 @@ struct GeneticsDomainError <: ViabilityError
 end
 
 function Base.showerror(io::IO, e::GeneticsDomainError)
-    return print(io, "GeneticsDomainError on `", e.field, "` (got ", repr(e.value), "): ",
-                 e.message)
+    return print(
+        io, "GeneticsDomainError on `", e.field, "` (got ", repr(e.value), "): ",
+        e.message
+    )
 end
 
 """
@@ -63,7 +67,9 @@ struct MissingViabilityExtensionError <: ViabilityError
 end
 
 function Base.showerror(io::IO, e::MissingViabilityExtensionError)
-    return print(io, "MissingViabilityExtensionError: `", e.feature, "` requires `using ",
-                 e.dependency, "` to activate the PopulationViability weak-dependency ",
-                 "extension.")
+    return print(
+        io, "MissingViabilityExtensionError: `", e.feature, "` requires `using ",
+        e.dependency, "` to activate the PopulationViability weak-dependency ",
+        "extension."
+    )
 end

@@ -37,10 +37,10 @@ struct DennisPVAFit
     intervals::Vector{Float64}
     mu::Float64
     mu_se::Float64
-    mu_ci::Tuple{Float64,Float64}
+    mu_ci::Tuple{Float64, Float64}
     sigma2::Float64
     sigma2_mle::Float64
-    sigma2_ci::Tuple{Float64,Float64}
+    sigma2_ci::Tuple{Float64, Float64}
     lambda_g::Float64
     lambda_a::Float64
     n_transitions::Int
@@ -52,8 +52,12 @@ end
 
 function _extract_observed_series(years::AbstractVector{<:Real}, counts::AbstractVector)
     length(years) == length(counts) ||
-        throw(PVADomainError(:counts, length(counts),
-                             "years (length $(length(years))) and counts (length $(length(counts))) must have equal length"))
+        throw(
+        PVADomainError(
+            :counts, length(counts),
+            "years (length $(length(years))) and counts (length $(length(counts))) must have equal length"
+        )
+    )
     t_all = Float64[]
     t_obs = Float64[]
     n_obs = Float64[]
@@ -71,14 +75,22 @@ function _extract_observed_series(years::AbstractVector{<:Real}, counts::Abstrac
         elseif ci isa Real
             fc = Float64(ci)
             (isfinite(fc) && fc > 0.0) ||
-                throw(PVADomainError(:counts, ci,
-                                     "observed counts must be finite and strictly positive (> 0)"))
+                throw(
+                PVADomainError(
+                    :counts, ci,
+                    "observed counts must be finite and strictly positive (> 0)"
+                )
+            )
             push!(t_obs, ti)
             push!(n_obs, fc)
             push!(obs_mask, true)
         else
-            throw(PVADomainError(:counts, ci,
-                                 "counts must contain positive reals or missing"))
+            throw(
+                PVADomainError(
+                    :counts, ci,
+                    "counts must contain positive reals or missing"
+                )
+            )
         end
     end
     return t_all, t_obs, n_obs, obs_mask
@@ -102,14 +114,20 @@ yielding ``\\hat{\\mu} = \\ln(N_q / N_0) / (t_q - t_0)``, unbiased variance
 ``\\hat{\\sigma}^2 = \\frac{1}{q-1}\\sum_{i=1}^q (Y_i - \\hat{\\mu} X_i)^2``, and exact
 ``t``- and ``\\chi^2``-based confidence intervals.
 """
-function fit_dennis_pva(years::AbstractVector{<:Real}, counts::AbstractVector;
-                        conf::Real=0.95)
+function fit_dennis_pva(
+        years::AbstractVector{<:Real}, counts::AbstractVector;
+        conf::Real = 0.95
+    )
     c = _check_conf(conf)
     _, t_obs, n_obs, _ = _extract_observed_series(years, counts)
     m = length(t_obs)
     m >= 3 ||
-        throw(PVADomainError(:counts, m,
-                             "need at least 3 observed counts (2 transitions) to estimate variance"))
+        throw(
+        PVADomainError(
+            :counts, m,
+            "need at least 3 observed counts (2 transitions) to estimate variance"
+        )
+    )
     q = m - 1
     intervals = Vector{Float64}(undef, q)
     X = Vector{Float64}(undef, q)
@@ -139,7 +157,7 @@ function fit_dennis_pva(years::AbstractVector{<:Real}, counts::AbstractVector;
     chi_hi = quantile(Chisq(q - 1), 1.0 - 0.5 * α)
     chi_lo = quantile(Chisq(q - 1), 0.5 * α)
     sigma2_ci = sigma2 == 0.0 ? (0.0, 0.0) :
-                ((q - 1) * sigma2 / chi_hi, (q - 1) * sigma2 / chi_lo)
+        ((q - 1) * sigma2 / chi_hi, (q - 1) * sigma2 / chi_lo)
     lambda_g = exp(mu)
     lambda_a = exp(mu + 0.5 * sigma2)
     lag1 = if q >= 3
@@ -151,8 +169,10 @@ function fit_dennis_pva(years::AbstractVector{<:Real}, counts::AbstractVector;
     else
         NaN
     end
-    return DennisPVAFit(t_obs, n_obs, intervals, mu, mu_se, mu_ci, sigma2, sigma2_mle,
-                        sigma2_ci, lambda_g, lambda_a, q, total_dur, c, residuals, lag1)
+    return DennisPVAFit(
+        t_obs, n_obs, intervals, mu, mu_se, mu_ci, sigma2, sigma2_mle,
+        sigma2_ci, lambda_g, lambda_a, q, total_dur, c, residuals, lag1
+    )
 end
 
 # ==============================================================================
@@ -184,7 +204,7 @@ function quasi_extinction_prob(mu::Real, sigma2::Real, n0::Real, nx::Real, t::Re
     σ2 = _check_nonneg(sigma2, :sigma2)
     n0_f = _check_pos(n0, :n0)
     nx_f = _check_pos(nx, :nx)
-    tf = _check_nonneg(t, :t; allow_inf=true)
+    tf = _check_nonneg(t, :t; allow_inf = true)
 
     d = log(n0_f / nx_f)
     d <= 0.0 && return 1.0
@@ -241,8 +261,8 @@ bootstrap confidence bands (Morris & Doak 2002, Box 3.3).
 struct QuasiExtinctionCDF
     times::Vector{Float64}
     probs::Vector{Float64}
-    lower::Union{Nothing,Vector{Float64}}
-    upper::Union{Nothing,Vector{Float64}}
+    lower::Union{Nothing, Vector{Float64}}
+    upper::Union{Nothing, Vector{Float64}}
     ultimate_prob::Float64
     conditional_mean_time::Float64
     conditional_var_time::Float64
@@ -252,8 +272,8 @@ struct QuasiExtinctionCDF
     nx::Float64
     conf::Float64
     n_boot::Int
-    boot_mu::Union{Nothing,Vector{Float64}}
-    boot_sigma2::Union{Nothing,Vector{Float64}}
+    boot_mu::Union{Nothing, Vector{Float64}}
+    boot_sigma2::Union{Nothing, Vector{Float64}}
 end
 
 """
@@ -284,12 +304,14 @@ whose marginals recover the exact ``\\chi^2_{q-1}`` interval for ``\\sigma^2`` a
 Student-``t_{q-1}`` interval for ``\\mu``, where ``q = \\text{n\\_transitions}`` and
 ``t_q = \\text{total\\_duration}`` (defaulting to ``q`` for annual censuses).
 """
-function quasi_extinction_cdf(mu::Real, sigma2::Real, n0::Real, nx::Real,
-                              tmax::Union{Integer,AbstractVector{<:Real}};
-                              n_transitions::Union{Nothing,Integer}=nothing,
-                              total_duration::Union{Nothing,Real}=nothing,
-                              n_boot::Integer=0, conf::Real=0.95,
-                              rng::AbstractRNG=Xoshiro(1))
+function quasi_extinction_cdf(
+        mu::Real, sigma2::Real, n0::Real, nx::Real,
+        tmax::Union{Integer, AbstractVector{<:Real}};
+        n_transitions::Union{Nothing, Integer} = nothing,
+        total_duration::Union{Nothing, Real} = nothing,
+        n_boot::Integer = 0, conf::Real = 0.95,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     μ = Float64(mu)
     isfinite(μ) || throw(PVADomainError(:mu, mu, "drift mu must be finite"))
     σ2 = _check_nonneg(sigma2, :sigma2)
@@ -330,17 +352,23 @@ function quasi_extinction_cdf(mu::Real, sigma2::Real, n0::Real, nx::Real,
     end
 
     if nb == 0
-        return QuasiExtinctionCDF(times, probs, nothing, nothing, ult, cond_mean, cond_var,
-                                  μ, σ2, n0_f, nx_f, c, 0, nothing, nothing)
+        return QuasiExtinctionCDF(
+            times, probs, nothing, nothing, ult, cond_mean, cond_var,
+            μ, σ2, n0_f, nx_f, c, 0, nothing, nothing
+        )
     end
 
     n_transitions === nothing &&
-        throw(PVADomainError(:n_transitions, nothing,
-                             "n_transitions (>= 2) is required when n_boot > 0"))
+        throw(
+        PVADomainError(
+            :n_transitions, nothing,
+            "n_transitions (>= 2) is required when n_boot > 0"
+        )
+    )
     q = Int(n_transitions)
     q >= 2 || throw(PVADomainError(:n_transitions, q, "n_transitions must be >= 2"))
     tq = total_duration === nothing ? Float64(q) :
-         _check_pos(total_duration, :total_duration)
+        _check_pos(total_duration, :total_duration)
 
     df = q - 1
     chi_dist = Chisq(df)
@@ -372,17 +400,23 @@ function quasi_extinction_cdf(mu::Real, sigma2::Real, n0::Real, nx::Real,
         lower[i] = quantile(col_buf, 0.5 * α)
         upper[i] = quantile(col_buf, 1.0 - 0.5 * α)
     end
-    return QuasiExtinctionCDF(times, probs, lower, upper, ult, cond_mean, cond_var, μ, σ2,
-                              n0_f, nx_f, c, nb, boot_mu, boot_s2)
+    return QuasiExtinctionCDF(
+        times, probs, lower, upper, ult, cond_mean, cond_var, μ, σ2,
+        n0_f, nx_f, c, nb, boot_mu, boot_s2
+    )
 end
 
-function quasi_extinction_cdf(fit::DennisPVAFit, nx::Real,
-                              tmax::Union{Integer,AbstractVector{<:Real}};
-                              n0::Real=fit.counts[end], n_boot::Integer=500,
-                              conf::Real=fit.conf, rng::AbstractRNG=Xoshiro(1))
-    return quasi_extinction_cdf(fit.mu, fit.sigma2, n0, nx, tmax;
-                                n_transitions=fit.n_transitions,
-                                total_duration=fit.total_duration, n_boot, conf, rng)
+function quasi_extinction_cdf(
+        fit::DennisPVAFit, nx::Real,
+        tmax::Union{Integer, AbstractVector{<:Real}};
+        n0::Real = fit.counts[end], n_boot::Integer = 500,
+        conf::Real = fit.conf, rng::AbstractRNG = Xoshiro(1)
+    )
+    return quasi_extinction_cdf(
+        fit.mu, fit.sigma2, n0, nx, tmax;
+        n_transitions = fit.n_transitions,
+        total_duration = fit.total_duration, n_boot, conf, rng
+    )
 end
 
 # ==============================================================================
@@ -427,7 +461,7 @@ filter and Rauch–Tung–Striebel smoother).
 """
 struct StateSpacePVAFit
     years::Vector{Float64}
-    counts::Vector{Union{Missing,Float64}}
+    counts::Vector{Union{Missing, Float64}}
     observed_mask::Vector{Bool}
     mu::Float64
     mu_se::Float64
@@ -469,7 +503,7 @@ function _kalman_profile_mle(t_obs::Vector{Float64}, y_obs::Vector{Float64}, ω:
         Δ = k == 1 ? 1.0 : (t_obs[k] - t_obs[k - 1])
         P_pred = P + σ2 * Δ
         F = P_pred + τ2
-        F <= 0.0 && return (; loglik=-Inf, x0=0.0, mu=0.0, s=NaN, mu_var_unit=Inf)
+        F <= 0.0 && return (; loglik = -Inf, x0 = 0.0, mu = 0.0, s = NaN, mu_var_unit = Inf)
         inv_sqrt_F = 1.0 / sqrt(F)
         logdet += log(F)
         τk = t_obs[k] - t0
@@ -492,17 +526,17 @@ function _kalman_profile_mle(t_obs::Vector{Float64}, y_obs::Vector{Float64}, ω:
         P = (1.0 - K) * P_pred
     end
     detA = a11 * a22 - a12 * a12
-    detA <= 1e-18 && return (; loglik=-Inf, x0=0.0, mu=0.0, s=NaN, mu_var_unit=Inf)
+    detA <= 1.0e-18 && return (; loglik = -Inf, x0 = 0.0, mu = 0.0, s = NaN, mu_var_unit = Inf)
     x0 = (a22 * b1 - a12 * b2) / detA
     mu = (-a12 * b1 + a11 * b2) / detA
     # Exact quadratic form Q = ||w_y - W_D * beta||^2 = yy - beta' b
     Q = max(0.0, yy - (x0 * b1 + mu * b2))
     s = Q / m
-    if s <= 1e-30
-        return (; loglik=Inf, x0, mu, s=0.0, mu_var_unit=a11 / detA)
+    if s <= 1.0e-30
+        return (; loglik = Inf, x0, mu, s = 0.0, mu_var_unit = a11 / detA)
     end
     ll = -0.5 * (m * log(2.0 * pi) + logdet + m * log(s) + m)
-    return (; loglik=ll, x0, mu, s, mu_var_unit=a11 / detA)
+    return (; loglik = ll, x0, mu, s, mu_var_unit = a11 / detA)
 end
 
 # Exact O(m) tridiagonal first-difference REML profile likelihood (Dennis et al. 2006).
@@ -523,7 +557,7 @@ function _tridiag_profile_reml(Δ::Vector{Float64}, W::Vector{Float64}, ω::Floa
             L_sub[k - 1] = lk
             dk -= lk * prev_e
         end
-        dk <= 1e-18 && return (; loglik=-Inf, mu=0.0, s=NaN, info_unit=0.0)
+        dk <= 1.0e-18 && return (; loglik = -Inf, mu = 0.0, s = NaN, info_unit = 0.0)
         D_diag[k] = dk
         logdet += log(dk)
     end
@@ -549,16 +583,16 @@ function _tridiag_profile_reml(Δ::Vector{Float64}, W::Vector{Float64}, ω::Floa
         dCW += zΔ[k] * zW[k] * inv_d
         WCW += zW[k] * zW[k] * inv_d
     end
-    dCd <= 1e-18 && return (; loglik=-Inf, mu=0.0, s=NaN, info_unit=0.0)
+    dCd <= 1.0e-18 && return (; loglik = -Inf, mu = 0.0, s = NaN, info_unit = 0.0)
     mu = dCW / dCd
     Q = max(0.0, WCW - mu * dCW)
     df = q - 1 # = m - 2
     s = Q / df
-    if s <= 1e-30
-        return (; loglik=Inf, mu, s=0.0, info_unit=dCd)
+    if s <= 1.0e-30
+        return (; loglik = Inf, mu, s = 0.0, info_unit = dCd)
     end
     ll = -0.5 * (df * log(2.0 * pi) + logdet + log(dCd) + df * log(s) + df)
-    return (; loglik=ll, mu, s, info_unit=dCd)
+    return (; loglik = ll, mu, s, info_unit = dCd)
 end
 
 struct _MLEProfileObj
@@ -573,7 +607,7 @@ struct _REMLProfileObj
 end
 (f::_REMLProfileObj)(ω::Float64) = -_tridiag_profile_reml(f.Δ, f.W, ω).loglik
 
-function _optimize_unit_interval(obj; n_grid::Int=101)
+function _optimize_unit_interval(obj; n_grid::Int = 101)
     best_ω = 0.0
     best_val = obj(0.0)
     grid = Vector{Float64}(undef, n_grid)
@@ -591,7 +625,7 @@ function _optimize_unit_interval(obj; n_grid::Int=101)
     best_idx = argmin(vals)
     lo = best_idx == 1 ? 0.0 : grid[best_idx - 1]
     hi = best_idx == n_grid ? 1.0 : grid[best_idx + 1]
-    res = Optim.optimize(obj, lo, hi, Optim.Brent(); abs_tol=1e-12, rel_tol=1e-12)
+    res = Optim.optimize(obj, lo, hi, Optim.Brent(); abs_tol = 1.0e-12, rel_tol = 1.0e-12)
     ω_opt = Optim.minimizer(res)
     v_opt = Optim.minimum(res)
     if v_opt < best_val
@@ -611,9 +645,11 @@ end
 
 # Exact Kalman filter + Rauch-Tung-Striebel smoother on the full time grid t_all (possibly
 # with missing observations in y_all), matching tinitx = 0, V0 = 0 at t_all[1] - 1.
-function _kalman_filter_smoother(t_all::Vector{Float64},
-                                 y_all::Vector{Union{Missing,Float64}},
-                                 x0::Float64, mu::Float64, σ2::Float64, τ2::Float64)
+function _kalman_filter_smoother(
+        t_all::Vector{Float64},
+        y_all::Vector{Union{Missing, Float64}},
+        x0::Float64, mu::Float64, σ2::Float64, τ2::Float64
+    )
     T = length(t_all)
     x_pred = Vector{Float64}(undef, T)
     P_pred = Vector{Float64}(undef, T)
@@ -661,11 +697,11 @@ function _kalman_filter_smoother(t_all::Vector{Float64},
     x_smooth = copy(x_filt)
     P_smooth = copy(P_filt)
     @inbounds for k in (T - 1):-1:1
-        J = P_pred[k + 1] > 1e-18 ? (P_filt[k] / P_pred[k + 1]) : 0.0
+        J = P_pred[k + 1] > 1.0e-18 ? (P_filt[k] / P_pred[k + 1]) : 0.0
         x_smooth[k] = x_filt[k] + J * (x_smooth[k + 1] - x_pred[k + 1])
         P_smooth[k] = max(0.0, P_filt[k] + J * J * (P_smooth[k + 1] - P_pred[k + 1]))
     end
-    return (; x_filt, P_filt, x_smooth, P_smooth, loglik=ll)
+    return (; x_filt, P_filt, x_smooth, P_smooth, loglik = ll)
 end
 
 """
@@ -686,20 +722,30 @@ separating environmental **process variance** ``\\sigma^2_{\\text{proc}}`` from 
 Handles unequal census intervals and explicit `missing` counts seamlessly, and returns
 exact Rauch–Tung–Striebel Kalman-smoothed latent log-abundances.
 """
-function fit_state_space_pva(years::AbstractVector{<:Real}, counts::AbstractVector;
-                             method::Symbol=:reml)
+function fit_state_space_pva(
+        years::AbstractVector{<:Real}, counts::AbstractVector;
+        method::Symbol = :reml
+    )
     method in (:reml, :mle) ||
         throw(PVADomainError(:method, method, "method must be :reml or :mle"))
     t_all, t_obs, n_obs, obs_mask = _extract_observed_series(years, counts)
     m = length(t_obs)
     m >= 4 ||
-        throw(PVADomainError(:counts, m,
-                             "need at least 4 observed positive counts to separate process and observation variance"))
+        throw(
+        PVADomainError(
+            :counts, m,
+            "need at least 4 observed positive counts to separate process and observation variance"
+        )
+    )
     y_obs = log.(n_obs)
-    y_all = Union{Missing,Float64}[obs_mask[i] ? log(Float64(counts[i])) : missing
-                                   for i in eachindex(years)]
-    c_all = Union{Missing,Float64}[obs_mask[i] ? Float64(counts[i]) : missing
-                                   for i in eachindex(years)]
+    y_all = Union{Missing, Float64}[
+        obs_mask[i] ? log(Float64(counts[i])) : missing
+            for i in eachindex(years)
+    ]
+    c_all = Union{Missing, Float64}[
+        obs_mask[i] ? Float64(counts[i]) : missing
+            for i in eachindex(years)
+    ]
 
     if method === :mle
         obj = _MLEProfileObj(t_obs, y_obs)
@@ -733,21 +779,34 @@ function fit_state_space_pva(years::AbstractVector{<:Real}, counts::AbstractVect
     k_params = 4
     aic = 2.0 * k_params - 2.0 * kf.loglik
     aicc = m > k_params + 1 ?
-           aic + 2.0 * k_params * (k_params + 1) / (m - k_params - 1) : Inf
+        aic + 2.0 * k_params * (k_params + 1) / (m - k_params - 1) : Inf
 
-    return StateSpacePVAFit(t_all, c_all, obs_mask, mu, mu_se, σ2_proc, τ2_obs, x0,
-                            kf.x_filt, kf.x_smooth, exp.(kf.x_smooth), sqrt.(kf.P_smooth),
-                            kf.loglik, obj_val, aic, aicc, m, method, conv)
+    return StateSpacePVAFit(
+        t_all, c_all, obs_mask, mu, mu_se, σ2_proc, τ2_obs, x0,
+        kf.x_filt, kf.x_smooth, exp.(kf.x_smooth), sqrt.(kf.P_smooth),
+        kf.loglik, obj_val, aic, aicc, m, method, conv
+    )
 end
 
-function quasi_extinction_cdf(fit::StateSpacePVAFit, nx::Real,
-                              tmax::Union{Integer,AbstractVector{<:Real}};
-                              n0::Real=fit.smoothed_counts[end], n_boot::Integer=0,
-                              conf::Real=0.95, rng::AbstractRNG=Xoshiro(1))
+function quasi_extinction_cdf(
+        fit::StateSpacePVAFit, nx::Real,
+        tmax::Union{Integer, AbstractVector{<:Real}};
+        n0::Real = fit.smoothed_counts[end], n_boot::Integer = 0,
+        conf::Real = 0.95, rng::AbstractRNG = Xoshiro(1)
+    )
     q = fit.n_obs - 1
     first_i = findfirst(fit.observed_mask)
     last_i = findlast(fit.observed_mask)
+    (first_i === nothing || last_i === nothing) &&
+        throw(
+        PVADomainError(
+            :observed_mask, fit.observed_mask,
+            "StateSpacePVAFit has no observed counts"
+        )
+    )
     tq = fit.years[last_i] - fit.years[first_i]
-    return quasi_extinction_cdf(fit.mu, fit.sigma2_proc, n0, nx, tmax;
-                                n_transitions=q, total_duration=tq, n_boot, conf, rng)
+    return quasi_extinction_cdf(
+        fit.mu, fit.sigma2_proc, n0, nx, tmax;
+        n_transitions = q, total_duration = tq, n_boot, conf, rng
+    )
 end

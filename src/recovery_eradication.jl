@@ -26,7 +26,7 @@ head-starting simulation ([`simulate_translocation`](@ref)).
 """
 struct TranslocationResult
     recipient::PVAResult
-    source::Union{Nothing,PVAResult}
+    source::Union{Nothing, PVAResult}
     metapopulation_extinction_prob::Vector{Float64}
     net_metapopulation_abundance::Vector{Float64}
     establishment_prob::Float64
@@ -37,15 +37,19 @@ struct TranslocationResult
 end
 
 function _normalize_release_schedule(release_schedule, release_times, release_sizes, H::Int)
-    sched = Dict{Int,Float64}()
+    sched = Dict{Int, Float64}()
     if release_schedule !== nothing
         iter = release_schedule isa AbstractVector{<:Pair} ? release_schedule :
-               pairs(release_schedule)
+            pairs(release_schedule)
         for (k, v) in iter
             t = Int(k)
             (1 <= t <= H) ||
-                throw(PVADomainError(:release_schedule, t,
-                                     "release times must lie in 1:$H"))
+                throw(
+                PVADomainError(
+                    :release_schedule, t,
+                    "release times must lie in 1:$H"
+                )
+            )
             fv = _check_nonneg(v, :release_schedule)
             sched[t] = get(sched, t, 0.0) + fv
         end
@@ -54,14 +58,22 @@ function _normalize_release_schedule(release_schedule, release_times, release_si
     if release_times !== nothing
         rtimes = Int[Int(t) for t in release_times]
         all(t -> 1 <= t <= H, rtimes) ||
-            throw(PVADomainError(:release_times, release_times,
-                                 "release_times must lie in 1:$H"))
+            throw(
+            PVADomainError(
+                :release_times, release_times,
+                "release_times must lie in 1:$H"
+            )
+        )
         rsizes = if release_sizes isa Real
             fill(_check_nonneg(release_sizes, :release_sizes), length(rtimes))
         else
             length(release_sizes) == length(rtimes) ||
-                throw(PVADomainError(:release_sizes, length(release_sizes),
-                                     "release_sizes length must match release_times"))
+                throw(
+                PVADomainError(
+                    :release_sizes, length(release_sizes),
+                    "release_sizes length must match release_times"
+                )
+            )
             Float64[_check_nonneg(v, :release_sizes) for v in release_sizes]
         end
         for (t, v) in zip(rtimes, rsizes)
@@ -99,42 +111,54 @@ impact and net metapopulation extinction risk.
   the first step *after* the first scheduled release so initial zero abundance before
   reintroduction does not artificially mark the population extinct at `t = 0`.
 """
-function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvoPVAModel};
-                                source_model::Union{Nothing,StochasticPVAModel,
-                                                    EcoEvoPVAModel}=nothing,
-                                source_n0=nothing,
-                                recipient_n0=0,
-                                release_schedule=nothing,
-                                release_times::Union{Nothing,AbstractVector{<:Integer}}=nothing,
-                                release_sizes::Union{Real,AbstractVector{<:Real}}=10,
-                                release_stage::Integer=1,
-                                harvest_stage::Integer=1,
-                                acclimation_survival::Real=1.0,
-                                headstart_survival_boost::Real=1.0,
-                                horizon::Integer=50,
-                                n_reps::Integer=1000,
-                                quasi_extinction_threshold::Real=1,
-                                conf::Real=0.95,
-                                rng::AbstractRNG=Xoshiro(1))
+function simulate_translocation(
+        recipient_model::Union{StochasticPVAModel, EcoEvoPVAModel};
+        source_model::Union{
+            Nothing, StochasticPVAModel,
+            EcoEvoPVAModel,
+        } = nothing,
+        source_n0 = nothing,
+        recipient_n0 = 0,
+        release_schedule = nothing,
+        release_times::Union{Nothing, AbstractVector{<:Integer}} = nothing,
+        release_sizes::Union{Real, AbstractVector{<:Real}} = 10,
+        release_stage::Integer = 1,
+        harvest_stage::Integer = 1,
+        acclimation_survival::Real = 1.0,
+        headstart_survival_boost::Real = 1.0,
+        horizon::Integer = 50,
+        n_reps::Integer = 1000,
+        quasi_extinction_threshold::Real = 1,
+        conf::Real = 0.95,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     R = Int(n_reps)
     R >= 1 || throw(PVADomainError(:n_reps, n_reps, "n_reps must be >= 1"))
     nx = _check_nonneg(quasi_extinction_threshold, :quasi_extinction_threshold)
     c = _check_conf(conf)
-    p_acc = _check_prob(acclimation_survival, :acclimation_survival; strict_lower=true)
+    p_acc = _check_prob(acclimation_survival, :acclimation_survival; strict_lower = true)
     hs_boost = Float64(headstart_survival_boost)
     (isfinite(hs_boost) && hs_boost >= 1.0) ||
-        throw(PVADomainError(:headstart_survival_boost, headstart_survival_boost,
-                             "headstart_survival_boost must be finite and >= 1.0"))
+        throw(
+        PVADomainError(
+            :headstart_survival_boost, headstart_survival_boost,
+            "headstart_survival_boost must be finite and >= 1.0"
+        )
+    )
 
     rec_demo = recipient_model isa EcoEvoPVAModel ? recipient_model.demography :
-               recipient_model
+        recipient_model
     S_rec = size(rec_demo.U, 1)
     r_stage = Int(release_stage)
     (1 <= r_stage <= S_rec) ||
-        throw(PVADomainError(:release_stage, release_stage,
-                             "release_stage must lie in 1:$S_rec"))
+        throw(
+        PVADomainError(
+            :release_stage, release_stage,
+            "release_stage must lie in 1:$S_rec"
+        )
+    )
 
     sched = _normalize_release_schedule(release_schedule, release_times, release_sizes, H)
     first_rel_t = isempty(sched) ? 0 : minimum(keys(sched))
@@ -142,27 +166,39 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
     rec_n0_vec = _normalize_stage_vector(recipient_n0, S_rec, rec_demo.stable_dist)
     rec_n0_int = _normalize_integer_stages(rec_n0_vec)
     rec_n0_start = rec_demo.demographic_stochasticity ? Float64.(rec_n0_int) :
-                   copy(rec_n0_vec)
+        copy(rec_n0_vec)
 
-    has_src = source_model !== nothing
-    src_demo = has_src ?
-               (source_model isa EcoEvoPVAModel ? source_model.demography : source_model) :
-               nothing
-    S_src = has_src ? size(src_demo.U, 1) : 1
-    h_stage = Int(harvest_stage)
-    if has_src
-        source_n0 === nothing &&
-            throw(PVADomainError(:source_n0, nothing,
-                                 "source_n0 is required when source_model is provided"))
-        (1 <= h_stage <= S_src) ||
-            throw(PVADomainError(:harvest_stage, harvest_stage,
-                                 "harvest_stage must lie in 1:$S_src"))
+    src_demo = if source_model === nothing
+        nothing
+    elseif source_model isa EcoEvoPVAModel
+        source_model.demography
+    else
+        source_model
     end
-    src_n0_vec = has_src ? _normalize_stage_vector(source_n0, S_src, src_demo.stable_dist) :
-                 Float64[0.0]
+    S_src = src_demo !== nothing ? size(src_demo.U, 1) : 1
+    h_stage = Int(harvest_stage)
+    src_n0_vec = if src_demo !== nothing
+        source_n0 === nothing &&
+            throw(
+            PVADomainError(
+                :source_n0, nothing,
+                "source_n0 is required when source_model is provided"
+            )
+        )
+        (1 <= h_stage <= S_src) ||
+            throw(
+            PVADomainError(
+                :harvest_stage, harvest_stage,
+                "harvest_stage must lie in 1:$S_src"
+            )
+        )
+        _normalize_stage_vector(source_n0, S_src, src_demo.stable_dist)
+    else
+        Float64[0.0]
+    end
     src_n0_int = _normalize_integer_stages(src_n0_vec)
-    src_n0_start = (has_src && src_demo.demographic_stochasticity) ? Float64.(src_n0_int) :
-                   copy(src_n0_vec)
+    src_n0_start = (src_demo !== nothing && src_demo.demographic_stochasticity) ?
+        Float64.(src_n0_int) : copy(src_n0_vec)
 
     base_seed = rand(rng, UInt64)
     q_probs = Float64[0.05, 0.25, 0.5, 0.75, 0.95]
@@ -172,9 +208,10 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
     rec_r_means = Vector{Float64}(undef, R)
     rec_valid_r = 0
 
-    src_tot_mat = has_src ? Matrix{Float64}(undef, R, H + 1) : Matrix{Float64}(undef, 0, 0)
-    src_hit = has_src ? fill(-1, R) : Int[]
-    src_r_means = has_src ? Vector{Float64}(undef, R) : Float64[]
+    src_tot_mat = src_demo !== nothing ? Matrix{Float64}(undef, R, H + 1) :
+        Matrix{Float64}(undef, 0, 0)
+    src_hit = src_demo !== nothing ? fill(-1, R) : Int[]
+    src_r_means = src_demo !== nothing ? Vector{Float64}(undef, R) : Float64[]
     src_valid_r = 0
 
     meta_ext_counts = zeros(Int, H + 1)
@@ -219,7 +256,7 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
     end
 
     rec_init = sum(rec_n0_start)
-    src_init = has_src ? sum(src_n0_start) : 0.0
+    src_init = src_demo !== nothing ? sum(src_n0_start) : 0.0
 
     @inbounds for rep in 1:R
         rec_env_rng = Xoshiro(hash((base_seed, rep, UInt64(0x1111222233334444))))
@@ -237,7 +274,7 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
             end
             zr[i] = acc
         end
-        if has_src
+        if src_demo !== nothing
             for k in 1:(2 * S_src)
                 es[k] = randn(src_env_rng)
             end
@@ -260,20 +297,20 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
         rec_lr_sum = 0.0
         rec_lr_cnt = 0
 
-        if has_src
+        if src_demo !== nothing
             copyto!(ns_curr, src_n0_start)
             copyto!(ns_curr_i, src_n0_int)
             src_tot_mat[rep, 1] = src_init
         end
         src_prev = src_init
         src_F = src_eco === nothing ? 0.0 : src_eco.initial_inbreeding
-        src_ext = has_src ? (src_init <= nx) : true
-        (has_src && src_ext) && (src_hit[rep] = 0)
+        src_ext = src_demo !== nothing ? (src_init <= nx) : true
+        (src_demo !== nothing && src_ext) && (src_hit[rep] = 0)
         src_lr_sum = 0.0
         src_lr_cnt = 0
 
         meta_ab_sum[1] += rec_init + src_init
-        if (has_src ? (rec_ext && src_ext) : rec_ext)
+        if (src_demo !== nothing ? (rec_ext && src_ext) : rec_ext)
             meta_ext_counts[1] += 1
         end
 
@@ -281,7 +318,7 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
             planned_rel = get(sched, t, 0.0)
             actual_rel = 0.0
             if planned_rel > 0.0
-                if has_src
+                if src_demo !== nothing
                     if src_demo.demographic_stochasticity
                         avail = ns_curr_i[h_stage]
                         harv = min(avail, round(Int, planned_rel))
@@ -336,9 +373,11 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
             if planned_rel > 0.0 && hs_boost > 1.0
                 rec_surv_mult[r_stage] *= hs_boost
             end
-            rec_new = _step_mechanistic!(nr_next, nr_next_i, Ur, Fr, zr, er, rec_demo,
-                                         nr_curr, nr_curr_i, rec_env_rng, rec_demo_rng,
-                                         rec_surv_mult, rec_fec_mult)
+            rec_new = _step_mechanistic!(
+                nr_next, nr_next_i, Ur, Fr, zr, er, rec_demo,
+                nr_curr, nr_curr_i, rec_env_rng, rec_demo_rng,
+                rec_surv_mult, rec_fec_mult
+            )
             rec_tot_mat[rep, t + 1] = rec_new
             if rec_prev > 0.0 && rec_new > 0.0
                 rec_lr_sum += log(rec_new / rec_prev)
@@ -347,8 +386,8 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
             if rec_eco !== nothing && rec_new > 0.0
                 ne_r = max(1.0, rec_eco.ne_nc_ratio * rec_new)
                 rec_F = 1.0 -
-                        (1.0 - rec_F) *
-                        (1.0 - 1.0 / (2.0 * ne_r))^(1.0 / rec_eco.generation_length)
+                    (1.0 - rec_F) *
+                    (1.0 - 1.0 / (2.0 * ne_r))^(1.0 / rec_eco.generation_length)
             end
             if !rec_ext && t >= first_rel_t && rec_new <= nx
                 rec_ext = true
@@ -360,7 +399,7 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
 
             # Step source
             src_new = 0.0
-            if has_src
+            if src_demo !== nothing
                 fill!(src_surv_mult, 1.0)
                 src_fec_mult = 1.0
                 if src_eco !== nothing
@@ -370,9 +409,11 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
                         src_aff[j] && (src_surv_mult[j] *= ws)
                     end
                 end
-                src_new = _step_mechanistic!(ns_next, ns_next_i, Us, Fs, zs, es, src_demo,
-                                             ns_curr, ns_curr_i, src_env_rng, src_demo_rng,
-                                             src_surv_mult, src_fec_mult)
+                src_new = _step_mechanistic!(
+                    ns_next, ns_next_i, Us, Fs, zs, es, src_demo,
+                    ns_curr, ns_curr_i, src_env_rng, src_demo_rng,
+                    src_surv_mult, src_fec_mult
+                )
                 src_tot_mat[rep, t + 1] = src_new
                 if src_prev > 0.0 && src_new > 0.0
                     src_lr_sum += log(src_new / src_prev)
@@ -381,8 +422,8 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
                 if src_eco !== nothing && src_new > 0.0
                     ne_s = max(1.0, src_eco.ne_nc_ratio * src_new)
                     src_F = 1.0 -
-                            (1.0 - src_F) *
-                            (1.0 - 1.0 / (2.0 * ne_s))^(1.0 / src_eco.generation_length)
+                        (1.0 - src_F) *
+                        (1.0 - 1.0 / (2.0 * ne_s))^(1.0 / src_eco.generation_length)
                 end
                 if !src_ext && src_new <= nx
                     src_ext = true
@@ -394,7 +435,7 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
             end
 
             meta_ab_sum[t + 1] += rec_new + src_new
-            if (has_src ? (rec_ext && src_ext) : rec_ext)
+            if (src_demo !== nothing ? (rec_ext && src_ext) : rec_ext)
                 meta_ext_counts[t + 1] += 1
             end
         end
@@ -403,22 +444,28 @@ function simulate_translocation(recipient_model::Union{StochasticPVAModel,EcoEvo
             rec_valid_r += 1
             rec_r_means[rec_valid_r] = rec_lr_sum / rec_lr_cnt
         end
-        if has_src && src_lr_cnt > 0
+        if src_demo !== nothing && src_lr_cnt > 0
             src_valid_r += 1
             src_r_means[src_valid_r] = src_lr_sum / src_lr_cnt
         end
     end
 
-    rec_res = _summarize_pva_runs(rec_tot_mat, rec_hit, rec_r_means, rec_valid_r,
-                                  rec_n0_start, nx, c, q_probs, false)
-    src_res = has_src ?
-              _summarize_pva_runs(src_tot_mat, src_hit, src_r_means, src_valid_r,
-                                  src_n0_start, nx, c, q_probs, false) : nothing
+    rec_res = _summarize_pva_runs(
+        rec_tot_mat, rec_hit, rec_r_means, rec_valid_r,
+        rec_n0_start, nx, c, q_probs, false
+    )
+    src_res = src_demo !== nothing ?
+        _summarize_pva_runs(
+            src_tot_mat, src_hit, src_r_means, src_valid_r,
+            src_n0_start, nx, c, q_probs, false
+        ) : nothing
     meta_ext_prob = [meta_ext_counts[i] / R for i in 1:(H + 1)]
     meta_ab = [meta_ab_sum[i] / R for i in 1:(H + 1)]
-    return TranslocationResult(rec_res, src_res, meta_ext_prob, meta_ab,
-                               1.0 - rec_res.final_extinction_prob, tot_rel_acc / R,
-                               tot_harv_acc / R, p_acc, hs_boost)
+    return TranslocationResult(
+        rec_res, src_res, meta_ext_prob, meta_ab,
+        1.0 - rec_res.final_extinction_prob, tot_rel_acc / R,
+        tot_harv_acc / R, p_acc, hs_boost
+    )
 end
 
 # ==============================================================================
@@ -476,12 +523,14 @@ J(n) = C_s \\sum_{k=0}^{n-1} \\delta^k \\bigl(p_0 (1 - p_d)^k + 1 - p_0\\bigr)
      + \\delta^n p_0 (1 - p_d)^n C_e.
 ```
 """
-function regan_expected_cost(n::Integer, prior_extant::Real, p_detect::Real,
-                             survey_cost::Real, damage_cost::Real; discount::Real=0.0)
+function regan_expected_cost(
+        n::Integer, prior_extant::Real, p_detect::Real,
+        survey_cost::Real, damage_cost::Real; discount::Real = 0.0
+    )
     nn = Int(n)
     nn >= 0 || throw(PVADomainError(:n, n, "number of surveys n must be >= 0"))
-    p0 = _check_prob(prior_extant, :prior_extant; strict_lower=true, strict_upper=true)
-    pd = _check_prob(p_detect, :p_detect; strict_lower=true, strict_upper=true)
+    p0 = _check_prob(prior_extant, :prior_extant; strict_lower = true, strict_upper = true)
+    pd = _check_prob(p_detect, :p_detect; strict_lower = true, strict_upper = true)
     Cs = _check_pos(survey_cost, :survey_cost)
     Ce = _check_pos(damage_cost, :damage_cost)
     r = _check_nonneg(discount, :discount)
@@ -494,8 +543,10 @@ function regan_expected_cost(n::Integer, prior_extant::Real, p_detect::Real,
     sum_absent = r == 0.0 ? Float64(nn) : (1.0 - δ^nn) / (1.0 - δ)
     exp_survey = Cs * (p0 * sum_extant + (1.0 - p0) * sum_absent)
     exp_escape = (δq^nn) * p0 * Ce
-    return (; total_cost=exp_survey + exp_escape, survey_cost=exp_survey,
-            escape_cost=exp_escape)
+    return (;
+        total_cost = exp_survey + exp_escape, survey_cost = exp_survey,
+        escape_cost = exp_escape,
+    )
 end
 
 """
@@ -522,11 +573,13 @@ n^* = \\max\\!\\left(0,\\;
 
 with ``n^* = 0`` whenever ``b^* \\ge p_0`` (stopping immediately is optimal).
 """
-function regan_stopping_rule(prior_extant::Real, p_detect::Real, survey_cost::Real,
-                             damage_cost::Real; discount::Real=0.0,
-                             max_curve::Union{Nothing,Integer}=nothing)
-    p0 = _check_prob(prior_extant, :prior_extant; strict_lower=true, strict_upper=true)
-    pd = _check_prob(p_detect, :p_detect; strict_lower=true, strict_upper=true)
+function regan_stopping_rule(
+        prior_extant::Real, p_detect::Real, survey_cost::Real,
+        damage_cost::Real; discount::Real = 0.0,
+        max_curve::Union{Nothing, Integer} = nothing
+    )
+    p0 = _check_prob(prior_extant, :prior_extant; strict_lower = true, strict_upper = true)
+    pd = _check_prob(p_detect, :p_detect; strict_lower = true, strict_upper = true)
     Cs = _check_pos(survey_cost, :survey_cost)
     Ce = _check_pos(damage_cost, :damage_cost)
     r = _check_nonneg(discount, :discount)
@@ -539,12 +592,12 @@ function regan_stopping_rule(prior_extant::Real, p_detect::Real, survey_cost::Re
         0
     else
         raw = log(((1.0 - p0) * b_star) / (p0 * (1.0 - b_star))) / log(q)
-        max(0, ceil(Int, raw - 1e-12))
+        max(0, ceil(Int, raw - 1.0e-12))
     end
     # Guard floating-point tie on exact integer threshold
     if n_star > 0
-        c_prev = regan_expected_cost(n_star - 1, p0, pd, Cs, Ce; discount=r).total_cost
-        c_curr = regan_expected_cost(n_star, p0, pd, Cs, Ce; discount=r).total_cost
+        c_prev = regan_expected_cost(n_star - 1, p0, pd, Cs, Ce; discount = r).total_cost
+        c_curr = regan_expected_cost(n_star, p0, pd, Cs, Ce; discount = r).total_cost
         if c_prev < c_curr
             n_star -= 1
         end
@@ -554,16 +607,18 @@ function regan_stopping_rule(prior_extant::Real, p_detect::Real, survey_cost::Re
     cost_curve = Vector{Float64}(undef, N_max + 1)
     post_curve = Vector{Float64}(undef, N_max + 1)
     @inbounds for k in 0:N_max
-        cost_curve[k + 1] = regan_expected_cost(k, p0, pd, Cs, Ce; discount=r).total_cost
+        cost_curve[k + 1] = regan_expected_cost(k, p0, pd, Cs, Ce; discount = r).total_cost
         num = p0 * (q^k)
         post_curve[k + 1] = num / (num + (1.0 - p0))
     end
 
-    c_opt = regan_expected_cost(n_star, p0, pd, Cs, Ce; discount=r)
+    c_opt = regan_expected_cost(n_star, p0, pd, Cs, Ce; discount = r)
     b_opt = post_curve[n_star + 1]
-    return ReganStoppingResult(n_star, b_star, b_opt, 1.0 - b_opt, c_opt.total_cost,
-                               c_opt.survey_cost, c_opt.escape_cost, cost_curve, post_curve,
-                               p0, pd, Cs, Ce, r)
+    return ReganStoppingResult(
+        n_star, b_star, b_opt, 1.0 - b_opt, c_opt.total_cost,
+        c_opt.survey_cost, c_opt.escape_cost, cost_curve, post_curve,
+        p0, pd, Cs, Ce, r
+    )
 end
 
 # ==============================================================================
@@ -619,11 +674,13 @@ P(\\text{eradicated} \\mid 0^t) = 1 - P_t.
 The vector form accepts time-varying survey detection and persistence probabilities and
 returns the full trajectory of length `length(p_detect_vec) + 1` (starting at `t = 0`).
 """
-function rout_posterior_eradication(prior_extant::Real, p_detect::Real, p_persist::Real,
-                                    n_zeros::Integer)
-    p0 = _check_prob(prior_extant, :prior_extant; strict_lower=true)
+function rout_posterior_eradication(
+        prior_extant::Real, p_detect::Real, p_persist::Real,
+        n_zeros::Integer
+    )
+    p0 = _check_prob(prior_extant, :prior_extant; strict_lower = true)
     pd = _check_prob(p_detect, :p_detect)
-    s = _check_prob(p_persist, :p_persist; strict_lower=true)
+    s = _check_prob(p_persist, :p_persist; strict_lower = true)
     nn = Int(n_zeros)
     nn >= 0 || throw(PVADomainError(:n_zeros, n_zeros, "n_zeros must be >= 0"))
     P = p0
@@ -633,20 +690,26 @@ function rout_posterior_eradication(prior_extant::Real, p_detect::Real, p_persis
     return 1.0 - P
 end
 
-function rout_posterior_eradication(prior_extant::Real,
-                                    p_detect_vec::AbstractVector{<:Real},
-                                    p_persist_vec::AbstractVector{<:Real})
-    p0 = _check_prob(prior_extant, :prior_extant; strict_lower=true)
+function rout_posterior_eradication(
+        prior_extant::Real,
+        p_detect_vec::AbstractVector{<:Real},
+        p_persist_vec::AbstractVector{<:Real}
+    )
+    p0 = _check_prob(prior_extant, :prior_extant; strict_lower = true)
     length(p_detect_vec) == length(p_persist_vec) ||
-        throw(PVADomainError(:p_persist_vec, length(p_persist_vec),
-                             "p_detect_vec and p_persist_vec must have equal length"))
+        throw(
+        PVADomainError(
+            :p_persist_vec, length(p_persist_vec),
+            "p_detect_vec and p_persist_vec must have equal length"
+        )
+    )
     n = length(p_detect_vec)
     erad = Vector{Float64}(undef, n + 1)
     P = p0
     erad[1] = 1.0 - P
     @inbounds for t in 1:n
         pd = _check_prob(p_detect_vec[t], :p_detect_vec)
-        s = _check_prob(p_persist_vec[t], :p_persist_vec; strict_lower=true)
+        s = _check_prob(p_persist_vec[t], :p_persist_vec; strict_lower = true)
         P = (s * (1.0 - pd) * P) / (1.0 - s * pd * P)
         erad[t + 1] = 1.0 - P
     end
@@ -664,22 +727,34 @@ to reach or exceed `target_confidence` (Rout, Salomon & McCarthy 2009; Rout et a
 Requires at least one of `p_detect > 0` or `p_persist < 1`, and if `prior_extant == 1.0`,
 requires `p_persist < 1.0` so that natural mortality enables non-zero posterior absence.
 """
-function rout_stopping_rule(prior_extant::Real, p_detect::Real, p_persist::Real=1.0;
-                            target_confidence::Real=0.95, max_surveys::Integer=10_000)
-    p0 = _check_prob(prior_extant, :prior_extant; strict_lower=true)
+function rout_stopping_rule(
+        prior_extant::Real, p_detect::Real, p_persist::Real = 1.0;
+        target_confidence::Real = 0.95, max_surveys::Integer = 10_000
+    )
+    p0 = _check_prob(prior_extant, :prior_extant; strict_lower = true)
     pd = _check_prob(p_detect, :p_detect)
-    s = _check_prob(p_persist, :p_persist; strict_lower=true)
-    tc = _check_prob(target_confidence, :target_confidence; strict_lower=true,
-                     strict_upper=true)
+    s = _check_prob(p_persist, :p_persist; strict_lower = true)
+    tc = _check_prob(
+        target_confidence, :target_confidence; strict_lower = true,
+        strict_upper = true
+    )
     max_n = Int(max_surveys)
     max_n >= 1 ||
         throw(PVADomainError(:max_surveys, max_surveys, "max_surveys must be >= 1"))
     (pd > 0.0 || s < 1.0) ||
-        throw(PVADomainError(:p_detect, pd,
-                             "need p_detect > 0 or p_persist < 1 for posterior absence to increase"))
+        throw(
+        PVADomainError(
+            :p_detect, pd,
+            "need p_detect > 0 or p_persist < 1 for posterior absence to increase"
+        )
+    )
     if p0 == 1.0 && s == 1.0
-        throw(PVADomainError(:prior_extant, prior_extant,
-                             "when prior_extant = 1.0 and p_persist = 1.0, eradication can never be inferred from non-detections"))
+        throw(
+            PVADomainError(
+                :prior_extant, prior_extant,
+                "when prior_extant = 1.0 and p_persist = 1.0, eradication can never be inferred from non-detections"
+            )
+        )
     end
 
     extant_curve = Float64[p0]
@@ -699,8 +774,12 @@ function rout_stopping_rule(prior_extant::Real, p_detect::Real, p_persist::Real=
             end
         end
         found ||
-            throw(PVADomainError(:max_surveys, max_surveys,
-                                 "target_confidence = $tc not reached within $max_n surveys (reached $(1.0 - P))"))
+            throw(
+            PVADomainError(
+                :max_surveys, max_surveys,
+                "target_confidence = $tc not reached within $max_n surveys (reached $(1.0 - P))"
+            )
+        )
     end
     # Extend curve by a few extra surveys for plotting convenience
     extra = min(5, max_n - length(extant_curve) + 1)
@@ -711,6 +790,8 @@ function rout_stopping_rule(prior_extant::Real, p_detect::Real, p_persist::Real=
     end
 
     p_ext_stop = extant_curve[n_req + 1]
-    return RoutStoppingResult(n_req, tc, 1.0 - p_ext_stop, p_ext_stop, erad_curve,
-                              extant_curve, p0, pd, s)
+    return RoutStoppingResult(
+        n_req, tc, 1.0 - p_ext_stop, p_ext_stop, erad_curve,
+        extant_curve, p0, pd, s
+    )
 end

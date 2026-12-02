@@ -36,7 +36,7 @@ where ``N_e(t)`` is evaluated through the pluggable
 `ProportionalEffectiveSize`, `InbreedingEffectiveSize`, `AdditiveVarianceEffectiveSize`,
 `TemporalHarmonicEffectiveSize`, or any user-defined subtype).
 """
-struct MovingOptimumPVAModel{D<:AbstractEffectiveSizeDefinition}
+struct MovingOptimumPVAModel{D <: AbstractEffectiveSizeDefinition}
     r_max::Float64
     carrying_capacity::Float64
     omega2::Float64
@@ -52,29 +52,33 @@ struct MovingOptimumPVAModel{D<:AbstractEffectiveSizeDefinition}
     selection_variance_erosion::Bool
 end
 
-function MovingOptimumPVAModel(; r_max::Real=0.35, carrying_capacity::Real=200.0,
-                               omega2::Real=4.0, V_E::Real=0.5, V_A0::Real=0.5,
-                               V_M::Real=0.005, optimum_speed::Real=0.1,
-                               initial_lag::Real=0.0, env_sd::Real=0.0,
-                               demographic_stochasticity::Bool=true,
-                               lethal_equivalents::Real=0.0,
-                               ne_definition::D=ProportionalEffectiveSize(0.2),
-                               selection_variance_erosion::Bool=false) where {D<:AbstractEffectiveSizeDefinition}
+function MovingOptimumPVAModel(;
+        r_max::Real = 0.35, carrying_capacity::Real = 200.0,
+        omega2::Real = 4.0, V_E::Real = 0.5, V_A0::Real = 0.5,
+        V_M::Real = 0.005, optimum_speed::Real = 0.1,
+        initial_lag::Real = 0.0, env_sd::Real = 0.0,
+        demographic_stochasticity::Bool = true,
+        lethal_equivalents::Real = 0.0,
+        ne_definition::D = ProportionalEffectiveSize(0.2),
+        selection_variance_erosion::Bool = false
+    ) where {D <: AbstractEffectiveSizeDefinition}
     rm = _check_pos(r_max, :r_max)
     K = _check_pos(carrying_capacity, :carrying_capacity)
     w2 = _check_pos(omega2, :omega2)
-    ve = _check_nonneg(V_E, :V_E; errtype=GeneticsDomainError)
-    va = _check_nonneg(V_A0, :V_A0; errtype=GeneticsDomainError)
-    vm = _check_nonneg(V_M, :V_M; errtype=GeneticsDomainError)
+    ve = _check_nonneg(V_E, :V_E; errtype = GeneticsDomainError)
+    va = _check_nonneg(V_A0, :V_A0; errtype = GeneticsDomainError)
+    vm = _check_nonneg(V_M, :V_M; errtype = GeneticsDomainError)
     c = Float64(optimum_speed)
     isfinite(c) || throw(PVADomainError(:optimum_speed, optimum_speed, "must be finite"))
     lag0 = Float64(initial_lag)
     isfinite(lag0) || throw(PVADomainError(:initial_lag, initial_lag, "must be finite"))
     esd = _check_nonneg(env_sd, :env_sd)
-    B = _check_nonneg(lethal_equivalents, :lethal_equivalents; errtype=GeneticsDomainError)
-    return MovingOptimumPVAModel{D}(rm, K, w2, ve, va, vm, c, lag0, esd,
-                                    demographic_stochasticity, B, ne_definition,
-                                    selection_variance_erosion)
+    B = _check_nonneg(lethal_equivalents, :lethal_equivalents; errtype = GeneticsDomainError)
+    return MovingOptimumPVAModel{D}(
+        rm, K, w2, ve, va, vm, c, lag0, esd,
+        demographic_stochasticity, B, ne_definition,
+        selection_variance_erosion
+    )
 end
 
 """
@@ -100,9 +104,9 @@ trajectories, optional matched non-evolving counterfactual (`counterfactual`), m
 phenotypic lag, additive variance ``\\bar{V}_A(t)``, effective population size
 ``\\bar{N}_e(t)``, mean inbreeding ``\\bar{F}(t)``, and evolutionary-rescue benefit.
 """
-struct MovingOptimumPVAResult{D<:AbstractEffectiveSizeDefinition}
+struct MovingOptimumPVAResult{D <: AbstractEffectiveSizeDefinition}
     pva::PVAResult
-    counterfactual::Union{Nothing,PVAResult}
+    counterfactual::Union{Nothing, PVAResult}
     times::Vector{Int}
     mean_lag::Vector{Float64}
     mean_va::Vector{Float64}
@@ -116,10 +120,12 @@ struct MovingOptimumPVAResult{D<:AbstractEffectiveSizeDefinition}
     ne_definition::D
 end
 
-function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, horizon::Int,
-                                       n_reps::Int, nx::Float64, conf::Float64,
-                                       q_probs::Vector{Float64}, base_seed::UInt64,
-                                       evolving::Bool)
+function _simulate_moving_optimum_pass(
+        m::MovingOptimumPVAModel, n0::Float64, horizon::Int,
+        n_reps::Int, nx::Float64, conf::Float64,
+        q_probs::Vector{Float64}, base_seed::UInt64,
+        evolving::Bool
+    )
     tot_mat = Matrix{Float64}(undef, n_reps, horizon + 1)
     hit_times = fill(-1, n_reps)
     r_rep_means = Vector{Float64}(undef, n_reps)
@@ -137,9 +143,11 @@ function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, ho
     w2 = m.omega2
     ve = m.V_E
     fallback_rho = m.ne_definition isa ProportionalEffectiveSize ? m.ne_definition.rho :
-                   (m.ne_definition isa TemporalHarmonicEffectiveSize &&
-                    m.ne_definition.inner isa ProportionalEffectiveSize ?
-                    m.ne_definition.inner.rho : 0.2)
+        (
+            m.ne_definition isa TemporalHarmonicEffectiveSize &&
+            m.ne_definition.inner isa ProportionalEffectiveSize ?
+            m.ne_definition.inner.rho : 0.2
+        )
 
     @inbounds for rep in 1:n_reps
         env_rng = Xoshiro(hash((base_seed, rep, UInt64(0x9e3779b97f4a7c15))))
@@ -181,8 +189,8 @@ function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, ho
             lag = theta - zbar
             vp = va + ve
             r_eff = m.r_max - (lag * lag + vp) / (2.0 * w2) -
-                    m.lethal_equivalents * F_curr +
-                    m.env_sd * eps_env
+                m.lethal_equivalents * F_curr +
+                m.env_sd * eps_env
             lam = exp(clamp(r_eff, -40.0, 10.0))
             # Beverton-Holt density regulation capping equilibrium near carrying capacity K
             exp_next = if lam <= 1.0
@@ -192,8 +200,8 @@ function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, ho
             end
 
             N_next = m.demographic_stochasticity ?
-                     Float64(_safe_poisson(demo_rng, exp_next)) :
-                     max(0.0, exp_next)
+                Float64(_safe_poisson(demo_rng, exp_next)) :
+                max(0.0, exp_next)
             tot_mat[rep, t + 1] = N_next
             if N_next < min_ab
                 min_ab = N_next
@@ -212,9 +220,9 @@ function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, ho
                 if evolving && va > 0.0
                     zbar += (va / (w2 + vp)) * lag
                     drift_ret = isfinite(ne_step) ? max(0.0, 1.0 - 1.0 / (2.0 * ne_step)) :
-                                1.0
+                        1.0
                     sel_loss = m.selection_variance_erosion ?
-                               (va * va) / (2.0 * (w2 + vp)) : 0.0
+                        (va * va) / (2.0 * (w2 + vp)) : 0.0
                     va = max(0.0, va * drift_ret + m.V_M - sel_loss)
                 elseif evolving
                     va = m.V_M
@@ -277,10 +285,14 @@ function _simulate_moving_optimum_pass(m::MovingOptimumPVAModel, n0::Float64, ho
             mean_F[i] = i > 1 ? mean_F[i - 1] : 0.0
         end
     end
-    pva = _summarize_pva_runs(tot_mat, hit_times, r_rep_means, n_valid_r,
-                              Float64[n0_start], nx, conf, q_probs, false, mean_F)
-    return (; pva, mean_lag, mean_va, mean_ne, mean_F,
-            mean_min_abundance=min_ab_sum / n_reps)
+    pva = _summarize_pva_runs(
+        tot_mat, hit_times, r_rep_means, n_valid_r,
+        Float64[n0_start], nx, conf, q_probs, false, mean_F
+    )
+    return (;
+        pva, mean_lag, mean_va, mean_ne, mean_F,
+        mean_min_abundance = min_ab_sum / n_reps,
+    )
 end
 
 """
@@ -294,11 +306,13 @@ environmental optimum, optionally paired with a Common Random Numbers non-evolvi
 counterfactual (`include_counterfactual = true`) holding mean phenotype fixed at its
 initial value.
 """
-function simulate_moving_optimum(model::MovingOptimumPVAModel{D}; n0::Real,
-                                 horizon::Integer=100, n_reps::Integer=500,
-                                 quasi_extinction_threshold::Real=1, conf::Real=0.95,
-                                 include_counterfactual::Bool=true,
-                                 rng::AbstractRNG=Xoshiro(1)) where {D<:AbstractEffectiveSizeDefinition}
+function simulate_moving_optimum(
+        model::MovingOptimumPVAModel{D}; n0::Real,
+        horizon::Integer = 100, n_reps::Integer = 500,
+        quasi_extinction_threshold::Real = 1, conf::Real = 0.95,
+        include_counterfactual::Bool = true,
+        rng::AbstractRNG = Xoshiro(1)
+    ) where {D <: AbstractEffectiveSizeDefinition}
     n0_f = _check_nonneg(n0, :n0)
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
@@ -309,11 +323,15 @@ function simulate_moving_optimum(model::MovingOptimumPVAModel{D}; n0::Real,
     q_probs = Float64[0.05, 0.25, 0.5, 0.75, 0.95]
     base_seed = rand(rng, UInt64)
 
-    evo_run = _simulate_moving_optimum_pass(model, n0_f, H, R, nx, c, q_probs, base_seed,
-                                            true)
+    evo_run = _simulate_moving_optimum_pass(
+        model, n0_f, H, R, nx, c, q_probs, base_seed,
+        true
+    )
     cf_pva = if include_counterfactual
-        _simulate_moving_optimum_pass(model, n0_f, H, R, nx, c, q_probs, base_seed,
-                                      false).pva
+        _simulate_moving_optimum_pass(
+            model, n0_f, H, R, nx, c, q_probs, base_seed,
+            false
+        ).pva
     else
         nothing
     end
@@ -321,32 +339,44 @@ function simulate_moving_optimum(model::MovingOptimumPVAModel{D}; n0::Real,
     p_cf = cf_pva === nothing ? NaN : (1.0 - cf_pva.final_extinction_prob)
     benefit = cf_pva === nothing ? NaN : (p_evo - p_cf)
 
-    return MovingOptimumPVAResult{D}(evo_run.pva, cf_pva, copy(evo_run.pva.times),
-                                     evo_run.mean_lag, evo_run.mean_va, evo_run.mean_ne,
-                                     evo_run.mean_F, evo_run.mean_min_abundance,
-                                     moving_optimum_critical_speed(model), p_evo, p_cf,
-                                     benefit, model.ne_definition)
+    return MovingOptimumPVAResult{D}(
+        evo_run.pva, cf_pva, copy(evo_run.pva.times),
+        evo_run.mean_lag, evo_run.mean_va, evo_run.mean_ne,
+        evo_run.mean_F, evo_run.mean_min_abundance,
+        moving_optimum_critical_speed(model), p_evo, p_cf,
+        benefit, model.ne_definition
+    )
 end
 
 Tables.istable(::Type{<:MovingOptimumPVAResult}) = true
 Tables.rowaccess(::Type{<:MovingOptimumPVAResult}) = true
 function Tables.rows(r::MovingOptimumPVAResult)
-    return [(; time=r.times[i], extinction_prob=r.pva.extinction_prob[i],
-             mean_abundance=r.pva.mean_abundance[i], mean_lag=r.mean_lag[i],
-             mean_va=r.mean_va[i], mean_ne=r.mean_ne[i],
-             mean_inbreeding=r.mean_inbreeding[i]) for i in eachindex(r.times)]
+    return [
+        (;
+            time = r.times[i], extinction_prob = r.pva.extinction_prob[i],
+            mean_abundance = r.pva.mean_abundance[i], mean_lag = r.mean_lag[i],
+            mean_va = r.mean_va[i], mean_ne = r.mean_ne[i],
+            mean_inbreeding = r.mean_inbreeding[i],
+        ) for i in eachindex(r.times)
+    ]
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::MovingOptimumPVAResult)
-    println(io, "MovingOptimumPVAResult (horizon = ", r.pva.horizon, ", n_reps = ",
-            r.pva.n_reps, ", c_crit = ", _fmt_num(r.critical_speed), "):")
-    println(io, "  P_persist(evo) = ", _fmt_num(r.persistence_prob),
-            isnan(r.counterfactual_persistence_prob) ? "" :
+    println(
+        io, "MovingOptimumPVAResult (horizon = ", r.pva.horizon, ", n_reps = ",
+        r.pva.n_reps, ", c_crit = ", _fmt_num(r.critical_speed), "):"
+    )
+    println(
+        io, "  P_persist(evo) = ", _fmt_num(r.persistence_prob),
+        isnan(r.counterfactual_persistence_prob) ? "" :
             ", P_persist(no-evo) = " * _fmt_num(r.counterfactual_persistence_prob) *
-            ", rescue benefit = " * _fmt_num(r.rescue_benefit))
-    println(io, "  final mean N = ", _fmt_num(r.pva.mean_abundance[end]; digits=2),
-            ", final mean V_A = ", _fmt_num(r.mean_va[end]), ", final mean lag = ",
-            _fmt_num(r.mean_lag[end]))
+            ", rescue benefit = " * _fmt_num(r.rescue_benefit)
+    )
+    println(
+        io, "  final mean N = ", _fmt_num(r.pva.mean_abundance[end]; digits = 2),
+        ", final mean V_A = ", _fmt_num(r.mean_va[end]), ", final mean lag = ",
+        _fmt_num(r.mean_lag[end])
+    )
     return nothing
 end
 
@@ -364,15 +394,21 @@ function _finite_positive(v::AbstractVector{Float64})
     return out
 end
 
-function EcologicalInterfaces.effective_size(def::InbreedingEffectiveSize,
-                                             tr::InbreedingTrajectory;
-                                             scope::Symbol=:local, ploidy::Int=2)
+function EcologicalInterfaces.effective_size(
+        def::InbreedingEffectiveSize,
+        tr::InbreedingTrajectory;
+        scope::Symbol = :local, ploidy::Int = 2
+    )
     T = length(tr.F) - 1
-    T >= 1 || return EffectiveSizeEstimate(NaN, NaN, def; scope, ploidy,
-                                 notes="trajectory has fewer than two points")
+    T >= 1 || return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, ploidy,
+        notes = "trajectory has fewer than two points"
+    )
     if T == 1
-        return effective_size(def, tr.F[1], tr.F[2]; scope, timescale=:contemporary,
-                              source=:analytical, ploidy)
+        return effective_size(
+            def, tr.F[1], tr.F[2]; scope, timescale = :contemporary,
+            source = :analytical, ploidy
+        )
     end
     step_nes = Float64[]
     for t in 1:T
@@ -382,23 +418,33 @@ function EcologicalInterfaces.effective_size(def::InbreedingEffectiveSize,
         end
     end
     isempty(step_nes) &&
-        return EffectiveSizeEstimate(NaN, NaN, def; scope, timescale=:multi_generation,
-                                     source=:analytical, ploidy,
-                                     notes="no positive inbreeding increments in trajectory")
-    return cumulative_effective_size(step_nes; exact=true, ploidy, definition=def, scope,
-                                     source=:analytical)
+        return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, timescale = :multi_generation,
+        source = :analytical, ploidy,
+        notes = "no positive inbreeding increments in trajectory"
+    )
+    return cumulative_effective_size(
+        step_nes; exact = true, ploidy, definition = def, scope,
+        source = :analytical
+    )
 end
 
-function EcologicalInterfaces.effective_size(def::TemporalHarmonicEffectiveSize,
-                                             tr::InbreedingTrajectory;
-                                             scope::Symbol=:local, ploidy::Int=2)
-    return cumulative_effective_size(tr.ne_series; exact=def.exact, ploidy, definition=def,
-                                     scope, source=:analytical)
+function EcologicalInterfaces.effective_size(
+        def::TemporalHarmonicEffectiveSize,
+        tr::InbreedingTrajectory;
+        scope::Symbol = :local, ploidy::Int = 2
+    )
+    return cumulative_effective_size(
+        tr.ne_series; exact = def.exact, ploidy, definition = def,
+        scope, source = :analytical
+    )
 end
 
-function EcologicalInterfaces.effective_size(def::InbreedingEffectiveSize,
-                                             res::ExtinctionVortexResult;
-                                             scope::Symbol=:local, ploidy::Int=2)
+function EcologicalInterfaces.effective_size(
+        def::InbreedingEffectiveSize,
+        res::ExtinctionVortexResult;
+        scope::Symbol = :local, ploidy::Int = 2
+    )
     F = res.mean_inbreeding
     idx = Int[]
     for i in eachindex(F)
@@ -407,40 +453,54 @@ function EcologicalInterfaces.effective_size(def::InbreedingEffectiveSize,
         end
     end
     length(idx) >= 2 ||
-        return EffectiveSizeEstimate(NaN, NaN, def; scope, timescale=:multi_generation,
-                                     source=:estimated, ploidy,
-                                     notes="fewer than two finite inbreeding observations")
+        return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, timescale = :multi_generation,
+        source = :estimated, ploidy,
+        notes = "fewer than two finite inbreeding observations"
+    )
     i0 = idx[1]
     i1 = idx[end]
     dt = i1 - i0
     F0 = F[i0]
     F1 = F[i1]
     if F0 >= 1.0 || F1 <= F0
-        return effective_size(def, clamp(F0, 0.0, 1.0), clamp(F1, 0.0, 1.0); scope,
-                              timescale=:multi_generation, source=:estimated, ploidy)
+        return effective_size(
+            def, clamp(F0, 0.0, 1.0), clamp(F1, 0.0, 1.0); scope,
+            timescale = :multi_generation, source = :estimated, ploidy
+        )
     end
     # Exact constant per-step N_{e,I} matching (1 - F1)/(1 - F0) = (1 - 1/(ploidy*Ne))^dt
     per_step_ret = ((1.0 - F1) / (1.0 - F0))^(1.0 / dt)
     ne = per_step_ret >= 1.0 ? Inf : 1.0 / (ploidy * (1.0 - per_step_ret))
-    return EffectiveSizeEstimate(ne, per_step_ret, def; scope,
-                                 timescale=:multi_generation, source=:estimated, ploidy)
+    return EffectiveSizeEstimate(
+        ne, per_step_ret, def; scope,
+        timescale = :multi_generation, source = :estimated, ploidy
+    )
 end
 
-function EcologicalInterfaces.effective_size(def::TemporalHarmonicEffectiveSize,
-                                             res::ExtinctionVortexResult;
-                                             scope::Symbol=:local, ploidy::Int=2)
+function EcologicalInterfaces.effective_size(
+        def::TemporalHarmonicEffectiveSize,
+        res::ExtinctionVortexResult;
+        scope::Symbol = :local, ploidy::Int = 2
+    )
     nes = _finite_positive(res.mean_ne)
     isempty(nes) &&
-        return EffectiveSizeEstimate(NaN, NaN, def; scope, timescale=:multi_generation,
-                                     source=:estimated, ploidy,
-                                     notes="no finite positive Ne observations")
-    return cumulative_effective_size(nes; exact=def.exact, ploidy, definition=def, scope,
-                                     source=:estimated)
+        return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, timescale = :multi_generation,
+        source = :estimated, ploidy,
+        notes = "no finite positive Ne observations"
+    )
+    return cumulative_effective_size(
+        nes; exact = def.exact, ploidy, definition = def, scope,
+        source = :estimated
+    )
 end
 
-function EcologicalInterfaces.effective_size(def::ProportionalEffectiveSize,
-                                             res::PVAResult; scope::Symbol=:local,
-                                             ploidy::Int=2)
+function EcologicalInterfaces.effective_size(
+        def::ProportionalEffectiveSize,
+        res::PVAResult; scope::Symbol = :local,
+        ploidy::Int = 2
+    )
     nes = Float64[]
     for n in res.mean_abundance
         if isfinite(n) && n > 0.0
@@ -448,17 +508,23 @@ function EcologicalInterfaces.effective_size(def::ProportionalEffectiveSize,
         end
     end
     isempty(nes) &&
-        return EffectiveSizeEstimate(NaN, NaN, def; scope, timescale=:multi_generation,
-                                     source=:imposed, ploidy,
-                                     notes="no positive abundance observations")
-    return cumulative_effective_size(nes; exact=true, ploidy, definition=def, scope,
-                                     source=:imposed,
-                                     notes="provisional closure N_e = rho * N over trajectory")
+        return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, timescale = :multi_generation,
+        source = :imposed, ploidy,
+        notes = "no positive abundance observations"
+    )
+    return cumulative_effective_size(
+        nes; exact = true, ploidy, definition = def, scope,
+        source = :imposed,
+        notes = "provisional closure N_e = rho * N over trajectory"
+    )
 end
 
-function EcologicalInterfaces.effective_size(def::AdditiveVarianceEffectiveSize,
-                                             res::MovingOptimumPVAResult;
-                                             scope::Symbol=:local, ploidy::Int=2)
+function EcologicalInterfaces.effective_size(
+        def::AdditiveVarianceEffectiveSize,
+        res::MovingOptimumPVAResult;
+        scope::Symbol = :local, ploidy::Int = 2
+    )
     va = res.mean_va
     idx = Int[]
     for i in eachindex(va)
@@ -467,38 +533,52 @@ function EcologicalInterfaces.effective_size(def::AdditiveVarianceEffectiveSize,
         end
     end
     length(idx) >= 2 ||
-        return EffectiveSizeEstimate(NaN, NaN, def; scope, timescale=:multi_generation,
-                                     source=:estimated, ploidy,
-                                     notes="fewer than two positive V_A observations")
+        return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, timescale = :multi_generation,
+        source = :estimated, ploidy,
+        notes = "fewer than two positive V_A observations"
+    )
     i0 = idx[1]
     i1 = idx[end]
     dt = i1 - i0
     per_step_ret = (va[i1] / va[i0])^(1.0 / dt)
     if per_step_ret > 1.0
-        return EffectiveSizeEstimate(NaN, per_step_ret, def; scope,
-                                     timescale=:multi_generation, source=:estimated,
-                                     ploidy,
-                                     notes="mean additive variance increased over trajectory")
+        return EffectiveSizeEstimate(
+            NaN, per_step_ret, def; scope,
+            timescale = :multi_generation, source = :estimated,
+            ploidy,
+            notes = "mean additive variance increased over trajectory"
+        )
     elseif per_step_ret == 1.0
-        return EffectiveSizeEstimate(Inf, 1.0, def; scope, timescale=:multi_generation,
-                                     source=:estimated, ploidy,
-                                     notes="zero net loss of additive variance")
+        return EffectiveSizeEstimate(
+            Inf, 1.0, def; scope, timescale = :multi_generation,
+            source = :estimated, ploidy,
+            notes = "zero net loss of additive variance"
+        )
     end
     ne = 1.0 / (ploidy * (1.0 - per_step_ret))
-    return EffectiveSizeEstimate(ne, per_step_ret, def; scope,
-                                 timescale=:multi_generation, source=:estimated, ploidy)
+    return EffectiveSizeEstimate(
+        ne, per_step_ret, def; scope,
+        timescale = :multi_generation, source = :estimated, ploidy
+    )
 end
 
-function EcologicalInterfaces.effective_size(def::TemporalHarmonicEffectiveSize,
-                                             res::MovingOptimumPVAResult;
-                                             scope::Symbol=:local, ploidy::Int=2)
+function EcologicalInterfaces.effective_size(
+        def::TemporalHarmonicEffectiveSize,
+        res::MovingOptimumPVAResult;
+        scope::Symbol = :local, ploidy::Int = 2
+    )
     nes = _finite_positive(res.mean_ne)
     isempty(nes) &&
-        return EffectiveSizeEstimate(NaN, NaN, def; scope, timescale=:multi_generation,
-                                     source=:estimated, ploidy,
-                                     notes="no finite positive Ne observations")
-    return cumulative_effective_size(nes; exact=def.exact, ploidy, definition=def, scope,
-                                     source=:estimated)
+        return EffectiveSizeEstimate(
+        NaN, NaN, def; scope, timescale = :multi_generation,
+        source = :estimated, ploidy,
+        notes = "no finite positive Ne observations"
+    )
+    return cumulative_effective_size(
+        nes; exact = def.exact, ploidy, definition = def, scope,
+        source = :estimated
+    )
 end
 
 # ==============================================================================
@@ -507,181 +587,259 @@ end
 
 # --- PersistenceResilience ---
 
-function EcologicalInterfaces.evaluate_resilience(def::PersistenceResilience,
-                                                  model::StochasticPVAModel; n0,
-                                                  n_reps::Integer=500,
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::PersistenceResilience,
+        model::StochasticPVAModel; n0,
+        n_reps::Integer = 500,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
-    res = simulate_pva(model; n0, horizon=H, n_reps,
-                       quasi_extinction_threshold=def.threshold, rng)
-    return ResilienceEstimate(1.0 - res.final_extinction_prob, def,
-                              :persistence_probability; horizon=Float64(H),
-                              metadata=(; extinction_prob=res.final_extinction_prob,
-                                        extinction_ci=res.final_extinction_ci,
-                                        mean_final_abundance=res.mean_abundance[end]))
+    res = simulate_pva(
+        model; n0, horizon = H, n_reps,
+        quasi_extinction_threshold = def.threshold, rng
+    )
+    return ResilienceEstimate(
+        1.0 - res.final_extinction_prob, def,
+        :persistence_probability; horizon = Float64(H),
+        metadata = (;
+            extinction_prob = res.final_extinction_prob,
+            extinction_ci = res.final_extinction_ci,
+            mean_final_abundance = res.mean_abundance[end],
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::PersistenceResilience,
-                                                  eco::EcoEvoPVAModel; n0,
-                                                  n_reps::Integer=500,
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::PersistenceResilience,
+        eco::EcoEvoPVAModel; n0,
+        n_reps::Integer = 500,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
-    vres = extinction_vortex_pva(eco; n0, horizon=H, n_reps,
-                                 quasi_extinction_threshold=def.threshold, rng)
-    return ResilienceEstimate(1.0 - vres.final_extinction_prob, def,
-                              :persistence_probability; horizon=Float64(H),
-                              counterfactual=1.0 - vres.baseline_extinction_prob,
-                              metadata=(; extinction_prob=vres.final_extinction_prob,
-                                        vortex_acceleration_ratio=vres.vortex_acceleration_ratio,
-                                        final_inbreeding=vres.mean_inbreeding[end]))
+    vres = extinction_vortex_pva(
+        eco; n0, horizon = H, n_reps,
+        quasi_extinction_threshold = def.threshold, rng
+    )
+    return ResilienceEstimate(
+        1.0 - vres.final_extinction_prob, def,
+        :persistence_probability; horizon = Float64(H),
+        counterfactual = 1.0 - vres.baseline_extinction_prob,
+        metadata = (;
+            extinction_prob = vres.final_extinction_prob,
+            vortex_acceleration_ratio = vres.vortex_acceleration_ratio,
+            final_inbreeding = vres.mean_inbreeding[end],
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::PersistenceResilience,
-                                                  spec::ExtinctionVortexSpec;
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::PersistenceResilience,
+        spec::ExtinctionVortexSpec;
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
-    eff_spec = ExtinctionVortexSpec(spec.demography; genetics=spec.genetics, n0=spec.n0,
-                                    horizon=H, n_reps=spec.n_reps,
-                                    quasi_extinction_threshold=def.threshold,
-                                    affected_survival_stages=spec.affected_survival_stages,
-                                    conf=spec.conf,
-                                    store_trajectories=spec.store_trajectories)
+    eff_spec = ExtinctionVortexSpec(
+        spec.demography; genetics = spec.genetics, n0 = spec.n0,
+        horizon = H, n_reps = spec.n_reps,
+        quasi_extinction_threshold = def.threshold,
+        affected_survival_stages = spec.affected_survival_stages,
+        conf = spec.conf,
+        store_trajectories = spec.store_trajectories
+    )
     vres = simulate_extinction_vortex(eff_spec; rng)
-    return ResilienceEstimate(1.0 - vres.final_extinction_prob, def,
-                              :persistence_probability; horizon=Float64(H),
-                              counterfactual=1.0 - vres.baseline_extinction_prob,
-                              metadata=(; extinction_prob=vres.final_extinction_prob,
-                                        vortex_acceleration_ratio=vres.vortex_acceleration_ratio,
-                                        final_inbreeding=vres.mean_inbreeding[end]))
+    return ResilienceEstimate(
+        1.0 - vres.final_extinction_prob, def,
+        :persistence_probability; horizon = Float64(H),
+        counterfactual = 1.0 - vres.baseline_extinction_prob,
+        metadata = (;
+            extinction_prob = vres.final_extinction_prob,
+            vortex_acceleration_ratio = vres.vortex_acceleration_ratio,
+            final_inbreeding = vres.mean_inbreeding[end],
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::PersistenceResilience,
-                                                  model::MovingOptimumPVAModel; n0::Real,
-                                                  n_reps::Integer=500,
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::PersistenceResilience,
+        model::MovingOptimumPVAModel; n0::Real,
+        n_reps::Integer = 500,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
-    res = simulate_moving_optimum(model; n0, horizon=H, n_reps,
-                                  quasi_extinction_threshold=def.threshold,
-                                  include_counterfactual=true, rng)
-    return ResilienceEstimate(res.persistence_prob, def, :persistence_probability;
-                              horizon=Float64(H),
-                              counterfactual=res.counterfactual_persistence_prob,
-                              metadata=(; rescue_benefit=res.rescue_benefit,
-                                        critical_speed=res.critical_speed,
-                                        mean_final_abundance=res.pva.mean_abundance[end],
-                                        mean_min_abundance=res.mean_min_abundance))
+    res = simulate_moving_optimum(
+        model; n0, horizon = H, n_reps,
+        quasi_extinction_threshold = def.threshold,
+        include_counterfactual = true, rng
+    )
+    return ResilienceEstimate(
+        res.persistence_prob, def, :persistence_probability;
+        horizon = Float64(H),
+        counterfactual = res.counterfactual_persistence_prob,
+        metadata = (;
+            rescue_benefit = res.rescue_benefit,
+            critical_speed = res.critical_speed,
+            mean_final_abundance = res.pva.mean_abundance[end],
+            mean_min_abundance = res.mean_min_abundance,
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::PersistenceResilience,
-                                                  res::PVAResult)
+function EcologicalInterfaces.evaluate_resilience(
+        def::PersistenceResilience,
+        res::PVAResult
+    )
     H = min(res.horizon, max(0, round(Int, def.horizon)))
     p_ext = res.extinction_prob[H + 1]
-    return ResilienceEstimate(1.0 - p_ext, def, :persistence_probability;
-                              horizon=Float64(H),
-                              metadata=(; extinction_prob=p_ext,
-                                        mean_abundance=res.mean_abundance[H + 1]))
+    return ResilienceEstimate(
+        1.0 - p_ext, def, :persistence_probability;
+        horizon = Float64(H),
+        metadata = (;
+            extinction_prob = p_ext,
+            mean_abundance = res.mean_abundance[H + 1],
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::PersistenceResilience,
-                                                  fit::DennisPVAFit; n0::Real)
+function EcologicalInterfaces.evaluate_resilience(
+        def::PersistenceResilience,
+        fit::DennisPVAFit; n0::Real
+    )
     p_ext = quasi_extinction_prob(fit.mu, fit.sigma2, n0, def.threshold, def.horizon)
-    return ResilienceEstimate(1.0 - p_ext, def, :persistence_probability;
-                              horizon=def.horizon,
-                              metadata=(; extinction_prob=p_ext, mu=fit.mu,
-                                        sigma2=fit.sigma2))
+    return ResilienceEstimate(
+        1.0 - p_ext, def, :persistence_probability;
+        horizon = def.horizon,
+        metadata = (;
+            extinction_prob = p_ext, mu = fit.mu,
+            sigma2 = fit.sigma2,
+        )
+    )
 end
 
 # --- EvolutionaryRescueResilience ---
 
-function EcologicalInterfaces.evaluate_resilience(def::EvolutionaryRescueResilience,
-                                                  model::MovingOptimumPVAModel; n0::Real,
-                                                  n_reps::Integer=500,
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::EvolutionaryRescueResilience,
+        model::MovingOptimumPVAModel; n0::Real,
+        n_reps::Integer = 500,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
-    res = simulate_moving_optimum(model; n0, horizon=H, n_reps,
-                                  quasi_extinction_threshold=def.threshold,
-                                  include_counterfactual=true, rng)
-    return ResilienceEstimate(res.persistence_prob, def,
-                              :evolutionary_rescue_probability; horizon=Float64(H),
-                              counterfactual=res.counterfactual_persistence_prob,
-                              metadata=(; rescue_benefit=res.rescue_benefit,
-                                        critical_speed=res.critical_speed,
-                                        mean_final_lag=res.mean_lag[end],
-                                        mean_final_va=res.mean_va[end],
-                                        mean_min_abundance=res.mean_min_abundance))
+    res = simulate_moving_optimum(
+        model; n0, horizon = H, n_reps,
+        quasi_extinction_threshold = def.threshold,
+        include_counterfactual = true, rng
+    )
+    return ResilienceEstimate(
+        res.persistence_prob, def,
+        :evolutionary_rescue_probability; horizon = Float64(H),
+        counterfactual = res.counterfactual_persistence_prob,
+        metadata = (;
+            rescue_benefit = res.rescue_benefit,
+            critical_speed = res.critical_speed,
+            mean_final_lag = res.mean_lag[end],
+            mean_final_va = res.mean_va[end],
+            mean_min_abundance = res.mean_min_abundance,
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::EvolutionaryRescueResilience,
-                                                  spec::GeneticRescueSpec;
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::EvolutionaryRescueResilience,
+        spec::GeneticRescueSpec;
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
     mtimes = Int[t for t in spec.migrant_times if t <= H]
-    eff_spec = GeneticRescueSpec(spec.demography; genetics=spec.genetics, n0=spec.n0,
-                                 horizon=H, n_reps=spec.n_reps,
-                                 quasi_extinction_threshold=def.threshold,
-                                 recovery_threshold=spec.recovery_threshold,
-                                 pulse_size=spec.pulse_size, migrant_times=mtimes,
-                                 frequency=spec.frequency,
-                                 start_time=min(spec.start_time, H),
-                                 trigger_n=spec.trigger_n, trigger_f=spec.trigger_f,
-                                 cooldown=spec.cooldown, max_events=spec.max_events,
-                                 migrant_stage=spec.migrant_stage,
-                                 outbreeding_penalty=spec.outbreeding_penalty,
-                                 affected_survival_stages=spec.affected_survival_stages,
-                                 conf=spec.conf)
+    eff_spec = GeneticRescueSpec(
+        spec.demography; genetics = spec.genetics, n0 = spec.n0,
+        horizon = H, n_reps = spec.n_reps,
+        quasi_extinction_threshold = def.threshold,
+        recovery_threshold = spec.recovery_threshold,
+        pulse_size = spec.pulse_size, migrant_times = mtimes,
+        frequency = spec.frequency,
+        start_time = min(spec.start_time, H),
+        trigger_n = spec.trigger_n, trigger_f = spec.trigger_f,
+        cooldown = spec.cooldown, max_events = spec.max_events,
+        migrant_stage = spec.migrant_stage,
+        outbreeding_penalty = spec.outbreeding_penalty,
+        affected_survival_stages = spec.affected_survival_stages,
+        conf = spec.conf
+    )
     r = simulate_genetic_rescue(eff_spec; rng)
-    return ResilienceEstimate(1.0 - r.rescued_extinction_prob, def,
-                              :evolutionary_rescue_probability; horizon=Float64(H),
-                              counterfactual=1.0 - r.baseline_extinction_prob,
-                              metadata=(;
-                                        extinction_prob_reduction=r.extinction_prob_reduction,
-                                        rescued_recovery_prob=r.rescued_recovery_prob,
-                                        inbreeding_reduction=r.inbreeding_reduction,
-                                        mean_rescue_events=r.mean_rescue_events))
+    return ResilienceEstimate(
+        1.0 - r.rescued_extinction_prob, def,
+        :evolutionary_rescue_probability; horizon = Float64(H),
+        counterfactual = 1.0 - r.baseline_extinction_prob,
+        metadata = (;
+            extinction_prob_reduction = r.extinction_prob_reduction,
+            rescued_recovery_prob = r.rescued_recovery_prob,
+            inbreeding_reduction = r.inbreeding_reduction,
+            mean_rescue_events = r.mean_rescue_events,
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::EvolutionaryRescueResilience,
-                                                  spec::ExtinctionVortexSpec;
-                                                  rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.evaluate_resilience(
+        def::EvolutionaryRescueResilience,
+        spec::ExtinctionVortexSpec;
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = max(1, round(Int, def.horizon))
-    eff_spec = ExtinctionVortexSpec(spec.demography; genetics=spec.genetics, n0=spec.n0,
-                                    horizon=H, n_reps=spec.n_reps,
-                                    quasi_extinction_threshold=def.threshold,
-                                    affected_survival_stages=spec.affected_survival_stages,
-                                    conf=spec.conf,
-                                    store_trajectories=spec.store_trajectories)
+    eff_spec = ExtinctionVortexSpec(
+        spec.demography; genetics = spec.genetics, n0 = spec.n0,
+        horizon = H, n_reps = spec.n_reps,
+        quasi_extinction_threshold = def.threshold,
+        affected_survival_stages = spec.affected_survival_stages,
+        conf = spec.conf,
+        store_trajectories = spec.store_trajectories
+    )
     vres = simulate_extinction_vortex(eff_spec; rng)
-    return ResilienceEstimate(1.0 - vres.final_extinction_prob, def,
-                              :evolutionary_rescue_probability; horizon=Float64(H),
-                              counterfactual=1.0 - vres.baseline_extinction_prob,
-                              metadata=(;
-                                        vortex_acceleration_ratio=vres.vortex_acceleration_ratio,
-                                        final_inbreeding=vres.mean_inbreeding[end],
-                                        mean_final_abundance=vres.mean_abundance[end]))
+    return ResilienceEstimate(
+        1.0 - vres.final_extinction_prob, def,
+        :evolutionary_rescue_probability; horizon = Float64(H),
+        counterfactual = 1.0 - vres.baseline_extinction_prob,
+        metadata = (;
+            vortex_acceleration_ratio = vres.vortex_acceleration_ratio,
+            final_inbreeding = vres.mean_inbreeding[end],
+            mean_final_abundance = vres.mean_abundance[end],
+        )
+    )
 end
 
 # --- CriticalSpeedResilience ---
 
-function EcologicalInterfaces.evaluate_resilience(def::CriticalSpeedResilience,
-                                                  model::MovingOptimumPVAModel)
+function EcologicalInterfaces.evaluate_resilience(
+        def::CriticalSpeedResilience,
+        model::MovingOptimumPVAModel
+    )
     vp = model.V_A0 + model.V_E
-    base = evaluate_resilience(def,
-                               (; r_max=model.r_max, omega2=model.omega2, V_P=vp,
-                                V_A=model.V_A0))
+    base = evaluate_resilience(
+        def,
+        (;
+            r_max = model.r_max, omega2 = model.omega2, V_P = vp,
+            V_A = model.V_A0,
+        )
+    )
     c_crit = base.value
     speed = abs(model.optimum_speed)
     steady_lag = model.V_A0 > 0.0 ? speed * model.omega2 / model.V_A0 : Inf
-    return ResilienceEstimate(c_crit, def, :critical_speed;
-                              metadata=(; optimum_speed=model.optimum_speed,
-                                        speed_margin=c_crit - speed,
-                                        sustainable=speed < c_crit, steady_lag,
-                                        heritability=vp > 0.0 ? model.V_A0 / vp : NaN))
+    return ResilienceEstimate(
+        c_crit, def, :critical_speed;
+        metadata = (;
+            optimum_speed = model.optimum_speed,
+            speed_margin = c_crit - speed,
+            sustainable = speed < c_crit, steady_lag,
+            heritability = vp > 0.0 ? model.V_A0 / vp : NaN,
+        )
+    )
 end
 
 # --- RecoveryDebtResilience ---
 
-function _compute_recovery_debt(series::AbstractVector{Float64}, ref_val::Float64,
-                                horizon_steps::Int, normalized::Bool)
+function _compute_recovery_debt(
+        series::AbstractVector{Float64}, ref_val::Float64,
+        horizon_steps::Int, normalized::Bool
+    )
     T = min(horizon_steps, length(series) - 1)
     debt = 0.0
     @inbounds for t in 1:T
@@ -697,61 +855,85 @@ function _compute_recovery_debt(series::AbstractVector{Float64}, ref_val::Float6
     return debt
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::RecoveryDebtResilience,
-                                                  res::PVAResult;
-                                                  baseline::Union{Nothing,Real}=nothing)
+function EcologicalInterfaces.evaluate_resilience(
+        def::RecoveryDebtResilience,
+        res::PVAResult;
+        baseline::Union{Nothing, Real} = nothing
+    )
     ref_val = baseline === nothing ? res.mean_abundance[1] : Float64(baseline)
     H = def.horizon === nothing ? res.horizon :
         min(res.horizon, max(1, round(Int, def.horizon)))
     debt = _compute_recovery_debt(res.mean_abundance, ref_val, H, def.normalized)
-    return ResilienceEstimate(debt, def, :recovery_debt; horizon=Float64(H),
-                              metadata=(; reference_abundance=ref_val,
-                                        normalized=def.normalized,
-                                        final_abundance=res.mean_abundance[H + 1]))
+    return ResilienceEstimate(
+        debt, def, :recovery_debt; horizon = Float64(H),
+        metadata = (;
+            reference_abundance = ref_val,
+            normalized = def.normalized,
+            final_abundance = res.mean_abundance[H + 1],
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::RecoveryDebtResilience,
-                                                  res::ExtinctionVortexResult;
-                                                  baseline::Union{Nothing,Real}=nothing)
+function EcologicalInterfaces.evaluate_resilience(
+        def::RecoveryDebtResilience,
+        res::ExtinctionVortexResult;
+        baseline::Union{Nothing, Real} = nothing
+    )
     ref_val = baseline === nothing ? res.mean_abundance[1] : Float64(baseline)
     H = def.horizon === nothing ? res.vortex.horizon :
         min(res.vortex.horizon, max(1, round(Int, def.horizon)))
     debt_v = _compute_recovery_debt(res.mean_abundance, ref_val, H, def.normalized)
     debt_b = _compute_recovery_debt(res.baseline.mean_abundance, ref_val, H, def.normalized)
-    return ResilienceEstimate(debt_v, def, :recovery_debt; horizon=Float64(H),
-                              counterfactual=debt_b,
-                              metadata=(; excess_debt=debt_v - debt_b,
-                                        reference_abundance=ref_val,
-                                        normalized=def.normalized))
+    return ResilienceEstimate(
+        debt_v, def, :recovery_debt; horizon = Float64(H),
+        counterfactual = debt_b,
+        metadata = (;
+            excess_debt = debt_v - debt_b,
+            reference_abundance = ref_val,
+            normalized = def.normalized,
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::RecoveryDebtResilience,
-                                                  res::GeneticRescuePolicyResult;
-                                                  baseline::Union{Nothing,Real}=nothing)
+function EcologicalInterfaces.evaluate_resilience(
+        def::RecoveryDebtResilience,
+        res::GeneticRescuePolicyResult;
+        baseline::Union{Nothing, Real} = nothing
+    )
     ref_val = baseline === nothing ? res.rescued.mean_abundance[1] : Float64(baseline)
     H = def.horizon === nothing ? res.rescued.horizon :
         min(res.rescued.horizon, max(1, round(Int, def.horizon)))
     debt_r = _compute_recovery_debt(res.rescued.mean_abundance, ref_val, H, def.normalized)
     debt_b = _compute_recovery_debt(res.baseline.mean_abundance, ref_val, H, def.normalized)
-    return ResilienceEstimate(debt_r, def, :recovery_debt; horizon=Float64(H),
-                              counterfactual=debt_b,
-                              metadata=(; debt_saved=debt_b - debt_r,
-                                        reference_abundance=ref_val,
-                                        normalized=def.normalized))
+    return ResilienceEstimate(
+        debt_r, def, :recovery_debt; horizon = Float64(H),
+        counterfactual = debt_b,
+        metadata = (;
+            debt_saved = debt_b - debt_r,
+            reference_abundance = ref_val,
+            normalized = def.normalized,
+        )
+    )
 end
 
-function EcologicalInterfaces.evaluate_resilience(def::RecoveryDebtResilience,
-                                                  res::MovingOptimumPVAResult;
-                                                  baseline::Union{Nothing,Real}=nothing)
+function EcologicalInterfaces.evaluate_resilience(
+        def::RecoveryDebtResilience,
+        res::MovingOptimumPVAResult;
+        baseline::Union{Nothing, Real} = nothing
+    )
     ref_val = baseline === nothing ? res.pva.mean_abundance[1] : Float64(baseline)
     H = def.horizon === nothing ? res.pva.horizon :
         min(res.pva.horizon, max(1, round(Int, def.horizon)))
     debt_e = _compute_recovery_debt(res.pva.mean_abundance, ref_val, H, def.normalized)
-    debt_cf = res.counterfactual === nothing ? nothing :
-              _compute_recovery_debt(res.counterfactual.mean_abundance, ref_val, H,
-                                     def.normalized)
-    return ResilienceEstimate(debt_e, def, :recovery_debt; horizon=Float64(H),
-                              counterfactual=debt_cf,
-                              metadata=(; reference_abundance=ref_val,
-                                        normalized=def.normalized))
+    cf = res.counterfactual
+    debt_cf = cf === nothing ? nothing :
+        _compute_recovery_debt(cf.mean_abundance, ref_val, H, def.normalized)
+    return ResilienceEstimate(
+        debt_e, def, :recovery_debt; horizon = Float64(H),
+        counterfactual = debt_cf,
+        metadata = (;
+            reference_abundance = ref_val,
+            normalized = def.normalized,
+        )
+    )
 end

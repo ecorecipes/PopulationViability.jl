@@ -89,8 +89,10 @@ census abundance `census_size`) and return any immediate multiplicative fitness 
 (such as ``1 - 2 m (1 - m) \\delta_{\\text{out}}`` under an ``F_1`` outbreeding penalty,
 or `1.0` when none applies).
 """
-function apply_gene_flow!(state::AbstractGeneticState, ::Real, ::Real, ::AbstractRNG;
-                          outbreeding_penalty::Real=0.0)
+function apply_gene_flow!(
+        state::AbstractGeneticState, ::Real, ::Real, ::AbstractRNG;
+        outbreeding_penalty::Real = 0.0
+    )
     return throw(MethodError(apply_gene_flow!, (state,)))
 end
 
@@ -123,13 +125,19 @@ struct NoGeneticCoupling <: AbstractGeneticCoupling
     initial_inbreeding::Float64
 end
 
-function NoGeneticCoupling(; ne_nc_ratio::Real=0.2, generation_length::Real=1.0,
-                           initial_inbreeding::Real=0.0)
-    r_ne = _check_prob(ne_nc_ratio, :ne_nc_ratio; strict_lower=true,
-                       errtype=GeneticsDomainError)
-    G = _check_pos(generation_length, :generation_length; errtype=GeneticsDomainError)
-    F0 = _check_prob(initial_inbreeding, :initial_inbreeding; strict_upper=true,
-                     errtype=GeneticsDomainError)
+function NoGeneticCoupling(;
+        ne_nc_ratio::Real = 0.2, generation_length::Real = 1.0,
+        initial_inbreeding::Real = 0.0
+    )
+    r_ne = _check_prob(
+        ne_nc_ratio, :ne_nc_ratio; strict_lower = true,
+        errtype = GeneticsDomainError
+    )
+    G = _check_pos(generation_length, :generation_length; errtype = GeneticsDomainError)
+    F0 = _check_prob(
+        initial_inbreeding, :initial_inbreeding; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     return NoGeneticCoupling(r_ne, G, F0)
 end
 
@@ -164,8 +172,8 @@ O'Grady et al. 2006's `2B = 6.29` for juvenile survival) to haploid gamete letha
 equivalents ``B = (2B)/2`` without compounding juvenile depression onto adult stages, use
 [`from_diploid_lethal_equivalents`](@ref).
 """
-struct ParametricInbreedingCoupling{D<:AbstractEffectiveSizeDefinition} <:
-       AbstractGeneticCoupling
+struct ParametricInbreedingCoupling{D <: AbstractEffectiveSizeDefinition} <:
+    AbstractGeneticCoupling
     lethal_equivalents_survival::Float64
     lethal_equivalents_fecundity::Float64
     ne_nc_ratio::Float64
@@ -173,58 +181,84 @@ struct ParametricInbreedingCoupling{D<:AbstractEffectiveSizeDefinition} <:
     generation_length::Float64
     initial_inbreeding::Float64
     purging_rate::Float64
-    affected_survival_stages::Union{Nothing,Vector{Int}}
+    affected_survival_stages::Union{Nothing, Vector{Int}}
 end
 
 function ParametricInbreedingCoupling(;
-                                      lethal_equivalents_survival::Real=LETHAL_EQUIVALENTS_JUVENILE,
-                                      lethal_equivalents_fecundity::Real=0.0,
-                                      ne_nc_ratio::Real=0.2,
-                                      ne_definition::Union{Nothing,
-                                                           AbstractEffectiveSizeDefinition}=nothing,
-                                      generation_length::Real=1.0,
-                                      initial_inbreeding::Real=0.0,
-                                      purging_rate::Real=0.0,
-                                      affected_survival_stages::Union{Nothing,
-                                                                      AbstractVector{<:Integer}}=nothing)
-    Bs = _check_nonneg(lethal_equivalents_survival, :lethal_equivalents_survival;
-                       errtype=GeneticsDomainError)
-    Bf = _check_nonneg(lethal_equivalents_fecundity, :lethal_equivalents_fecundity;
-                       errtype=GeneticsDomainError)
-    r_ne = _check_prob(ne_nc_ratio, :ne_nc_ratio; strict_lower=true,
-                       errtype=GeneticsDomainError)
+        lethal_equivalents_survival::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        lethal_equivalents_fecundity::Real = 0.0,
+        ne_nc_ratio::Real = 0.2,
+        ne_definition::Union{
+            Nothing,
+            AbstractEffectiveSizeDefinition,
+        } = nothing,
+        generation_length::Real = 1.0,
+        initial_inbreeding::Real = 0.0,
+        purging_rate::Real = 0.0,
+        affected_survival_stages::Union{
+            Nothing,
+            AbstractVector{<:Integer},
+        } = nothing
+    )
+    Bs = _check_nonneg(
+        lethal_equivalents_survival, :lethal_equivalents_survival;
+        errtype = GeneticsDomainError
+    )
+    Bf = _check_nonneg(
+        lethal_equivalents_fecundity, :lethal_equivalents_fecundity;
+        errtype = GeneticsDomainError
+    )
+    r_ne = _check_prob(
+        ne_nc_ratio, :ne_nc_ratio; strict_lower = true,
+        errtype = GeneticsDomainError
+    )
     eff_def = ne_definition === nothing ? ProportionalEffectiveSize(r_ne) : ne_definition
     eff_ratio = eff_def isa ProportionalEffectiveSize ? eff_def.rho :
-                (eff_def isa TemporalHarmonicEffectiveSize &&
-                 eff_def.inner isa ProportionalEffectiveSize ? eff_def.inner.rho : r_ne)
-    G = _check_pos(generation_length, :generation_length; errtype=GeneticsDomainError)
-    F0 = _check_prob(initial_inbreeding, :initial_inbreeding; strict_upper=true,
-                     errtype=GeneticsDomainError)
-    purge = _check_nonneg(purging_rate, :purging_rate; errtype=GeneticsDomainError)
+        (
+            eff_def isa TemporalHarmonicEffectiveSize &&
+            eff_def.inner isa ProportionalEffectiveSize ? eff_def.inner.rho : r_ne
+        )
+    G = _check_pos(generation_length, :generation_length; errtype = GeneticsDomainError)
+    F0 = _check_prob(
+        initial_inbreeding, :initial_inbreeding; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
+    purge = _check_nonneg(purging_rate, :purging_rate; errtype = GeneticsDomainError)
     stages = if affected_survival_stages === nothing
         nothing
     else
         st = sort(unique(Int[Int(s) for s in affected_survival_stages]))
         all(>=(1), st) ||
-            throw(GeneticsDomainError(:affected_survival_stages, affected_survival_stages,
-                                      "stage indices must be >= 1"))
+            throw(
+            GeneticsDomainError(
+                :affected_survival_stages, affected_survival_stages,
+                "stage indices must be >= 1"
+            )
+        )
         st
     end
-    return ParametricInbreedingCoupling{typeof(eff_def)}(Bs, Bf, eff_ratio, eff_def, G, F0,
-                                                         purge, stages)
+    return ParametricInbreedingCoupling{typeof(eff_def)}(
+        Bs, Bf, eff_ratio, eff_def, G, F0,
+        purge, stages
+    )
 end
 
-function ParametricInbreedingCoupling(eco::EcoEvoPVAModel;
-                                      ne_definition::Union{Nothing,
-                                                           AbstractEffectiveSizeDefinition}=nothing)
+function ParametricInbreedingCoupling(
+        eco::EcoEvoPVAModel;
+        ne_definition::Union{
+            Nothing,
+            AbstractEffectiveSizeDefinition,
+        } = nothing
+    )
     return ParametricInbreedingCoupling(;
-                                        lethal_equivalents_survival=eco.lethal_equivalents_survival,
-                                        lethal_equivalents_fecundity=eco.lethal_equivalents_fecundity,
-                                        ne_nc_ratio=eco.ne_nc_ratio, ne_definition,
-                                        generation_length=eco.generation_length,
-                                        initial_inbreeding=eco.initial_inbreeding,
-                                        purging_rate=eco.purging_rate,
-                                        affected_survival_stages=copy(eco.affected_survival_stages))
+        lethal_equivalents_survival = eco.lethal_equivalents_survival,
+        lethal_equivalents_fecundity = eco.lethal_equivalents_fecundity,
+        ne_nc_ratio = eco.ne_nc_ratio, ne_definition,
+        generation_length = eco.generation_length,
+        initial_inbreeding = eco.initial_inbreeding,
+        purging_rate = eco.purging_rate,
+        affected_survival_stages = copy(eco.affected_survival_stages)
+    )
 end
 
 """
@@ -247,17 +281,21 @@ All additional keyword arguments (`ne_nc_ratio`, `ne_definition`, `generation_le
 `initial_inbreeding`, `purging_rate`) are forwarded to [`ParametricInbreedingCoupling`](@ref).
 """
 function from_diploid_lethal_equivalents(;
-                                         diploid_survival::Real=LETHAL_EQUIVALENTS_JUVENILE,
-                                         diploid_fecundity::Real=0.0,
-                                         affected_survival_stages::Union{Nothing,
-                                                                         AbstractVector{<:Integer}}=[1],
-                                         kwargs...)
-    ds = _check_nonneg(diploid_survival, :diploid_survival; errtype=GeneticsDomainError)
-    df = _check_nonneg(diploid_fecundity, :diploid_fecundity; errtype=GeneticsDomainError)
+        diploid_survival::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        diploid_fecundity::Real = 0.0,
+        affected_survival_stages::Union{
+            Nothing,
+            AbstractVector{<:Integer},
+        } = [1],
+        kwargs...
+    )
+    ds = _check_nonneg(diploid_survival, :diploid_survival; errtype = GeneticsDomainError)
+    df = _check_nonneg(diploid_fecundity, :diploid_fecundity; errtype = GeneticsDomainError)
     return ParametricInbreedingCoupling(;
-                                        lethal_equivalents_survival=haploid_lethal_equivalents(ds),
-                                        lethal_equivalents_fecundity=haploid_lethal_equivalents(df),
-                                        affected_survival_stages, kwargs...)
+        lethal_equivalents_survival = haploid_lethal_equivalents(ds),
+        lethal_equivalents_fecundity = haploid_lethal_equivalents(df),
+        affected_survival_stages, kwargs...
+    )
 end
 
 """
@@ -272,16 +310,18 @@ function baseline_coupling(c::NoGeneticCoupling)
     return c
 end
 function baseline_coupling(c::ParametricInbreedingCoupling)
-    return ParametricInbreedingCoupling(; lethal_equivalents_survival=0.0,
-                                        lethal_equivalents_fecundity=0.0,
-                                        ne_nc_ratio=c.ne_nc_ratio,
-                                        ne_definition=c.ne_definition,
-                                        generation_length=c.generation_length,
-                                        initial_inbreeding=c.initial_inbreeding,
-                                        purging_rate=0.0,
-                                        affected_survival_stages=c.affected_survival_stages ===
-                                                                 nothing ? nothing :
-                                                                 copy(c.affected_survival_stages))
+    return ParametricInbreedingCoupling(;
+        lethal_equivalents_survival = 0.0,
+        lethal_equivalents_fecundity = 0.0,
+        ne_nc_ratio = c.ne_nc_ratio,
+        ne_definition = c.ne_definition,
+        generation_length = c.generation_length,
+        initial_inbreeding = c.initial_inbreeding,
+        purging_rate = 0.0,
+        affected_survival_stages = c.affected_survival_stages ===
+            nothing ? nothing :
+            copy(c.affected_survival_stages)
+    )
 end
 
 """
@@ -292,8 +332,8 @@ Mutable per-replicate genetic state for [`ParametricInbreedingCoupling`](@ref) a
 `Ne`, effective-size definition `ne_definition`, per-step effective-size history
 `ne_history`, and current survival/fecundity lethal equivalents `Bs` and `Bf`.
 """
-mutable struct ParametricInbreedingState{D<:AbstractEffectiveSizeDefinition} <:
-               AbstractGeneticState
+mutable struct ParametricInbreedingState{D <: AbstractEffectiveSizeDefinition} <:
+    AbstractGeneticState
     F::Float64
     Ne::Float64
     Bs::Float64
@@ -315,8 +355,10 @@ function _eval_step_ne(def::TemporalHarmonicEffectiveSize, nc::Float64, fallback
     return _eval_step_ne(def.inner, nc, fallback_r)
 end
 
-function _eval_step_ne(def::AbstractEffectiveSizeDefinition, nc::Float64,
-                       fallback_r::Float64)
+function _eval_step_ne(
+        def::AbstractEffectiveSizeDefinition, nc::Float64,
+        fallback_r::Float64
+    )
     if applicable(effective_size, def, nc)
         est = effective_size(def, nc)
         v = est isa EffectiveSizeEstimate ? est.value : Float64(est)
@@ -329,24 +371,30 @@ function _eval_step_ne(def::AbstractEffectiveSizeDefinition, nc::Float64,
     return max(1.0, fallback_r * nc)
 end
 
-function init_genetic_state(c::ParametricInbreedingCoupling{D}, n0::Real,
-                            ::AbstractRNG) where {D<:AbstractEffectiveSizeDefinition}
+function init_genetic_state(
+        c::ParametricInbreedingCoupling{D}, n0::Real,
+        ::AbstractRNG
+    ) where {D <: AbstractEffectiveSizeDefinition}
     ne0 = _eval_step_ne(c.ne_definition, Float64(n0), c.ne_nc_ratio)
-    return ParametricInbreedingState{D}(c.initial_inbreeding, ne0,
-                                        c.lethal_equivalents_survival,
-                                        c.lethal_equivalents_fecundity, c.ne_nc_ratio,
-                                        c.ne_definition, Float64[ne0],
-                                        1.0 / c.generation_length, c.purging_rate)
+    return ParametricInbreedingState{D}(
+        c.initial_inbreeding, ne0,
+        c.lethal_equivalents_survival,
+        c.lethal_equivalents_fecundity, c.ne_nc_ratio,
+        c.ne_definition, Float64[ne0],
+        1.0 / c.generation_length, c.purging_rate
+    )
 end
 
 function init_genetic_state(c::NoGeneticCoupling, n0::Real, ::AbstractRNG)
     def = ProportionalEffectiveSize(c.ne_nc_ratio)
     ne0 = max(1.0, c.ne_nc_ratio * Float64(n0))
-    return ParametricInbreedingState{ProportionalEffectiveSize}(c.initial_inbreeding, ne0,
-                                                                0.0, 0.0, c.ne_nc_ratio,
-                                                                def, Float64[ne0],
-                                                                1.0 / c.generation_length,
-                                                                0.0)
+    return ParametricInbreedingState{ProportionalEffectiveSize}(
+        c.initial_inbreeding, ne0,
+        0.0, 0.0, c.ne_nc_ratio,
+        def, Float64[ne0],
+        1.0 / c.generation_length,
+        0.0
+    )
 end
 
 @inline function genetic_fitness_factor(st::ParametricInbreedingState)
@@ -354,7 +402,7 @@ end
 end
 
 function genetic_fitness_factor(c::ParametricInbreedingCoupling, F::Real)
-    f = _check_prob(F, :F; errtype=GeneticsDomainError)
+    f = _check_prob(F, :F; errtype = GeneticsDomainError)
     return exp(-c.lethal_equivalents_survival * f)
 end
 
@@ -392,12 +440,16 @@ function step_genetics!(st::ParametricInbreedingState, census_size::Real, ::Abst
     return st
 end
 
-function apply_gene_flow!(st::ParametricInbreedingState, n_migrants::Real,
-                          census_size::Real, ::AbstractRNG; outbreeding_penalty::Real=0.0)
-    nm = _check_nonneg(n_migrants, :n_migrants; errtype=GeneticsDomainError)
-    nc = _check_nonneg(census_size, :census_size; errtype=GeneticsDomainError)
-    δ = _check_prob(outbreeding_penalty, :outbreeding_penalty; strict_upper=true,
-                    errtype=GeneticsDomainError)
+function apply_gene_flow!(
+        st::ParametricInbreedingState, n_migrants::Real,
+        census_size::Real, ::AbstractRNG; outbreeding_penalty::Real = 0.0
+    )
+    nm = _check_nonneg(n_migrants, :n_migrants; errtype = GeneticsDomainError)
+    nc = _check_nonneg(census_size, :census_size; errtype = GeneticsDomainError)
+    δ = _check_prob(
+        outbreeding_penalty, :outbreeding_penalty; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     (nm == 0.0 || (nc + nm) <= 0.0) && return 1.0
     m_frac = nm / (nc + nm)
     st.F = (1.0 - m_frac)^2 * st.F
@@ -406,8 +458,10 @@ function apply_gene_flow!(st::ParametricInbreedingState, n_migrants::Real,
 end
 
 function genetic_summary(st::ParametricInbreedingState)
-    return (; F=st.F, Ne=st.Ne, fitness_factor=genetic_fitness_factor(st),
-            lethal_equivalents=st.Bs)
+    return (;
+        F = st.F, Ne = st.Ne, fitness_factor = genetic_fitness_factor(st),
+        lethal_equivalents = st.Bs,
+    )
 end
 
 # ==============================================================================
@@ -434,19 +488,27 @@ and colony/reproductive severity multiplier `penalty_scale >= 0` (Zayed & Packer
 
 Returns `(; k_eff, matched_mating_prob, diploid_male_fraction, fecundity_factor, load)`.
 """
-function csd_diploid_male_load(k_eff::Real; sex_ratio_female::Real=0.5,
-                               penalty_scale::Real=1.0)
+function csd_diploid_male_load(
+        k_eff::Real; sex_ratio_female::Real = 0.5,
+        penalty_scale::Real = 1.0
+    )
     k = Float64(k_eff)
     (!isnan(k) && k >= 1.0) ||
-        throw(GeneticsDomainError(:k_eff, k_eff,
-                                  "effective CSD allele number k_eff must be >= 1.0 (or Inf)"))
-    sf = _check_prob(sex_ratio_female, :sex_ratio_female; errtype=GeneticsDomainError)
-    ps = _check_nonneg(penalty_scale, :penalty_scale; errtype=GeneticsDomainError)
+        throw(
+        GeneticsDomainError(
+            :k_eff, k_eff,
+            "effective CSD allele number k_eff must be >= 1.0 (or Inf)"
+        )
+    )
+    sf = _check_prob(sex_ratio_female, :sex_ratio_female; errtype = GeneticsDomainError)
+    ps = _check_nonneg(penalty_scale, :penalty_scale; errtype = GeneticsDomainError)
     p_match = isinf(k) ? 0.0 : (1.0 / k)
     dm_frac = sf * p_match
     fec_fac = clamp(1.0 - ps * dm_frac, 0.0, 1.0)
-    return (; k_eff=k, matched_mating_prob=p_match, diploid_male_fraction=dm_frac,
-            fecundity_factor=fec_fac, load=1.0 - fec_fac)
+    return (;
+        k_eff = k, matched_mating_prob = p_match, diploid_male_fraction = dm_frac,
+        fecundity_factor = fec_fac, load = 1.0 - fec_fac,
+    )
 end
 
 """
@@ -478,7 +540,7 @@ resident CSD homozygosity ``1 / k_{\\text{eff}}`` with unrelated donor homozygos
 ``1 / \\text{donor\\_alleles}``:
 ``J' = (1 - m)^2 / k_{\\text{eff}} + m^2 / k_{\\text{donor}}``.
 """
-struct CSDDiploidMaleCoupling{D<:AbstractEffectiveSizeDefinition} <: AbstractGeneticCoupling
+struct CSDDiploidMaleCoupling{D <: AbstractEffectiveSizeDefinition} <: AbstractGeneticCoupling
     initial_alleles::Float64
     sex_ratio_female::Float64
     penalty_scale::Float64
@@ -489,47 +551,69 @@ struct CSDDiploidMaleCoupling{D<:AbstractEffectiveSizeDefinition} <: AbstractGen
     donor_alleles::Float64
 end
 
-function CSDDiploidMaleCoupling(; initial_alleles::Real=10.0, sex_ratio_female::Real=0.5,
-                                penalty_scale::Real=1.0, ne_nc_ratio::Real=0.2,
-                                ne_definition::Union{Nothing,
-                                                     AbstractEffectiveSizeDefinition}=nothing,
-                                generation_length::Real=1.0, initial_inbreeding::Real=0.0,
-                                donor_alleles::Union{Nothing,Real}=nothing)
+function CSDDiploidMaleCoupling(;
+        initial_alleles::Real = 10.0, sex_ratio_female::Real = 0.5,
+        penalty_scale::Real = 1.0, ne_nc_ratio::Real = 0.2,
+        ne_definition::Union{
+            Nothing,
+            AbstractEffectiveSizeDefinition,
+        } = nothing,
+        generation_length::Real = 1.0, initial_inbreeding::Real = 0.0,
+        donor_alleles::Union{Nothing, Real} = nothing
+    )
     k0 = Float64(initial_alleles)
     (isfinite(k0) && k0 >= 1.0) ||
-        throw(GeneticsDomainError(:initial_alleles, initial_alleles,
-                                  "initial_alleles must be finite and >= 1.0"))
-    sf = _check_prob(sex_ratio_female, :sex_ratio_female; errtype=GeneticsDomainError)
-    ps = _check_nonneg(penalty_scale, :penalty_scale; errtype=GeneticsDomainError)
-    r_ne = _check_prob(ne_nc_ratio, :ne_nc_ratio; strict_lower=true,
-                       errtype=GeneticsDomainError)
+        throw(
+        GeneticsDomainError(
+            :initial_alleles, initial_alleles,
+            "initial_alleles must be finite and >= 1.0"
+        )
+    )
+    sf = _check_prob(sex_ratio_female, :sex_ratio_female; errtype = GeneticsDomainError)
+    ps = _check_nonneg(penalty_scale, :penalty_scale; errtype = GeneticsDomainError)
+    r_ne = _check_prob(
+        ne_nc_ratio, :ne_nc_ratio; strict_lower = true,
+        errtype = GeneticsDomainError
+    )
     eff_def = ne_definition === nothing ? ProportionalEffectiveSize(r_ne) : ne_definition
     eff_ratio = eff_def isa ProportionalEffectiveSize ? eff_def.rho :
-                (eff_def isa TemporalHarmonicEffectiveSize &&
-                 eff_def.inner isa ProportionalEffectiveSize ? eff_def.inner.rho : r_ne)
-    G = _check_pos(generation_length, :generation_length; errtype=GeneticsDomainError)
-    F0 = _check_prob(initial_inbreeding, :initial_inbreeding; strict_upper=true,
-                     errtype=GeneticsDomainError)
+        (
+            eff_def isa TemporalHarmonicEffectiveSize &&
+            eff_def.inner isa ProportionalEffectiveSize ? eff_def.inner.rho : r_ne
+        )
+    G = _check_pos(generation_length, :generation_length; errtype = GeneticsDomainError)
+    F0 = _check_prob(
+        initial_inbreeding, :initial_inbreeding; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     kd = if donor_alleles === nothing
         k0
     else
         v = Float64(donor_alleles)
         (!isnan(v) && v >= 1.0) ||
-            throw(GeneticsDomainError(:donor_alleles, donor_alleles,
-                                      "donor_alleles must be >= 1.0 (or Inf)"))
+            throw(
+            GeneticsDomainError(
+                :donor_alleles, donor_alleles,
+                "donor_alleles must be >= 1.0 (or Inf)"
+            )
+        )
         v
     end
-    return CSDDiploidMaleCoupling{typeof(eff_def)}(k0, sf, ps, eff_ratio, eff_def, G, F0,
-                                                   kd)
+    return CSDDiploidMaleCoupling{typeof(eff_def)}(
+        k0, sf, ps, eff_ratio, eff_def, G, F0,
+        kd
+    )
 end
 
 function baseline_coupling(c::CSDDiploidMaleCoupling)
-    return CSDDiploidMaleCoupling(; initial_alleles=c.initial_alleles,
-                                  sex_ratio_female=c.sex_ratio_female, penalty_scale=0.0,
-                                  ne_nc_ratio=c.ne_nc_ratio, ne_definition=c.ne_definition,
-                                  generation_length=c.generation_length,
-                                  initial_inbreeding=c.initial_inbreeding,
-                                  donor_alleles=c.donor_alleles)
+    return CSDDiploidMaleCoupling(;
+        initial_alleles = c.initial_alleles,
+        sex_ratio_female = c.sex_ratio_female, penalty_scale = 0.0,
+        ne_nc_ratio = c.ne_nc_ratio, ne_definition = c.ne_definition,
+        generation_length = c.generation_length,
+        initial_inbreeding = c.initial_inbreeding,
+        donor_alleles = c.donor_alleles
+    )
 end
 
 """
@@ -540,8 +624,8 @@ effective CSD allele number `k_eff`, pedigree inbreeding `F`, effective populati
 `Ne`, pluggable `ne_definition`, per-step effective-size history `ne_history`, and CSD
 penalty parameters.
 """
-mutable struct CSDDiploidMaleState{D<:AbstractEffectiveSizeDefinition} <:
-               AbstractGeneticState
+mutable struct CSDDiploidMaleState{D <: AbstractEffectiveSizeDefinition} <:
+    AbstractGeneticState
     k_eff::Float64
     F::Float64
     Ne::Float64
@@ -554,20 +638,26 @@ mutable struct CSDDiploidMaleState{D<:AbstractEffectiveSizeDefinition} <:
     donor_alleles::Float64
 end
 
-function init_genetic_state(c::CSDDiploidMaleCoupling{D}, n0::Real,
-                            ::AbstractRNG) where {D<:AbstractEffectiveSizeDefinition}
+function init_genetic_state(
+        c::CSDDiploidMaleCoupling{D}, n0::Real,
+        ::AbstractRNG
+    ) where {D <: AbstractEffectiveSizeDefinition}
     ne0 = _eval_step_ne(c.ne_definition, Float64(n0), c.ne_nc_ratio)
-    return CSDDiploidMaleState{D}(c.initial_alleles, c.initial_inbreeding, ne0,
-                                  c.sex_ratio_female, c.penalty_scale, c.ne_nc_ratio,
-                                  c.ne_definition, Float64[ne0], 1.0 / c.generation_length,
-                                  c.donor_alleles)
+    return CSDDiploidMaleState{D}(
+        c.initial_alleles, c.initial_inbreeding, ne0,
+        c.sex_ratio_female, c.penalty_scale, c.ne_nc_ratio,
+        c.ne_definition, Float64[ne0], 1.0 / c.generation_length,
+        c.donor_alleles
+    )
 end
 
 @inline genetic_fitness_factor(::CSDDiploidMaleState) = 1.0
 
 @inline function genetic_fecundity_factor(st::CSDDiploidMaleState)
-    return csd_diploid_male_load(st.k_eff; sex_ratio_female=st.sex_ratio_female,
-                                 penalty_scale=st.penalty_scale).fecundity_factor
+    return csd_diploid_male_load(
+        st.k_eff; sex_ratio_female = st.sex_ratio_female,
+        penalty_scale = st.penalty_scale
+    ).fecundity_factor
 end
 
 function step_genetics!(st::CSDDiploidMaleState, census_size::Real, ::AbstractRNG)
@@ -597,42 +687,52 @@ function step_genetics!(st::CSDDiploidMaleState, census_size::Real, ::AbstractRN
     return st
 end
 
-function apply_gene_flow!(st::CSDDiploidMaleState, n_migrants::Real, census_size::Real,
-                          ::AbstractRNG; outbreeding_penalty::Real=0.0)
-    nm = _check_nonneg(n_migrants, :n_migrants; errtype=GeneticsDomainError)
-    nc = _check_nonneg(census_size, :census_size; errtype=GeneticsDomainError)
-    δ = _check_prob(outbreeding_penalty, :outbreeding_penalty; strict_upper=true,
-                    errtype=GeneticsDomainError)
+function apply_gene_flow!(
+        st::CSDDiploidMaleState, n_migrants::Real, census_size::Real,
+        ::AbstractRNG; outbreeding_penalty::Real = 0.0
+    )
+    nm = _check_nonneg(n_migrants, :n_migrants; errtype = GeneticsDomainError)
+    nc = _check_nonneg(census_size, :census_size; errtype = GeneticsDomainError)
+    δ = _check_prob(
+        outbreeding_penalty, :outbreeding_penalty; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     (nm == 0.0 || (nc + nm) <= 0.0) && return 1.0
     m_frac = nm / (nc + nm)
     st.F = (1.0 - m_frac)^2 * st.F
     j_res = 1.0 / st.k_eff
     j_don = isinf(st.donor_alleles) ? 0.0 : (1.0 / st.donor_alleles)
-    j_new = clamp((1.0 - m_frac)^2 * j_res + (m_frac * m_frac) * j_don, 1e-15, 1.0)
+    j_new = clamp((1.0 - m_frac)^2 * j_res + (m_frac * m_frac) * j_don, 1.0e-15, 1.0)
     st.k_eff = max(1.0, 1.0 / j_new)
     st.Ne = _eval_step_ne(st.ne_definition, nc + nm, st.ne_nc_ratio)
     return 1.0 - 2.0 * m_frac * (1.0 - m_frac) * δ
 end
 
 function genetic_summary(st::CSDDiploidMaleState)
-    ld = csd_diploid_male_load(st.k_eff; sex_ratio_female=st.sex_ratio_female,
-                               penalty_scale=st.penalty_scale)
-    return (; F=st.F, Ne=st.Ne, fitness_factor=ld.fecundity_factor,
-            fecundity_factor=ld.fecundity_factor, k_eff=st.k_eff,
-            matched_mating_prob=ld.matched_mating_prob,
-            diploid_male_fraction=ld.diploid_male_fraction)
+    ld = csd_diploid_male_load(
+        st.k_eff; sex_ratio_female = st.sex_ratio_female,
+        penalty_scale = st.penalty_scale
+    )
+    return (;
+        F = st.F, Ne = st.Ne, fitness_factor = ld.fecundity_factor,
+        fecundity_factor = ld.fecundity_factor, k_eff = st.k_eff,
+        matched_mating_prob = ld.matched_mating_prob,
+        diploid_male_fraction = ld.diploid_male_fraction,
+    )
 end
 
 # ==============================================================================
 # 3. Extinction Vortex Specification & Simulation
 # ==============================================================================
 
-function _resolve_affected_stages(S::Int, affected_survival_stages,
-                                  genetics::AbstractGeneticCoupling)
+function _resolve_affected_stages(
+        S::Int, affected_survival_stages,
+        genetics::AbstractGeneticCoupling
+    )
     raw = if affected_survival_stages !== nothing
         affected_survival_stages
     elseif genetics isa ParametricInbreedingCoupling &&
-           genetics.affected_survival_stages !== nothing
+            genetics.affected_survival_stages !== nothing
         genetics.affected_survival_stages
     else
         nothing
@@ -642,8 +742,12 @@ function _resolve_affected_stages(S::Int, affected_survival_stages,
     end
     st = sort(unique(Int[Int(s) for s in raw]))
     all(s -> 1 <= s <= S, st) ||
-        throw(GeneticsDomainError(:affected_survival_stages, raw,
-                                  "stage indices must lie in 1:$S"))
+        throw(
+        GeneticsDomainError(
+            :affected_survival_stages, raw,
+            "stage indices must lie in 1:$S"
+        )
+    )
     return st
 end
 
@@ -663,7 +767,7 @@ combining demographic stochasticity, environmental stochasticity, catastrophes, 
 dependence, Allee effects, and genetic inbreeding depression via any
 [`AbstractGeneticCoupling`](@ref).
 """
-struct ExtinctionVortexSpec{C<:AbstractGeneticCoupling,N}
+struct ExtinctionVortexSpec{C <: AbstractGeneticCoupling, N}
     demography::StochasticPVAModel
     genetics::C
     n0::N
@@ -675,14 +779,18 @@ struct ExtinctionVortexSpec{C<:AbstractGeneticCoupling,N}
     store_trajectories::Bool
 end
 
-function ExtinctionVortexSpec(demography::StochasticPVAModel;
-                              genetics::Union{Nothing,AbstractGeneticCoupling}=nothing,
-                              ne_definition::Union{Nothing,AbstractEffectiveSizeDefinition}=nothing,
-                              n0, horizon::Integer=50, n_reps::Integer=500,
-                              quasi_extinction_threshold::Real=1,
-                              affected_survival_stages::Union{Nothing,
-                                                              AbstractVector{<:Integer}}=nothing,
-                              conf::Real=0.95, store_trajectories::Bool=false)
+function ExtinctionVortexSpec(
+        demography::StochasticPVAModel;
+        genetics::Union{Nothing, AbstractGeneticCoupling} = nothing,
+        ne_definition::Union{Nothing, AbstractEffectiveSizeDefinition} = nothing,
+        n0, horizon::Integer = 50, n_reps::Integer = 500,
+        quasi_extinction_threshold::Real = 1,
+        affected_survival_stages::Union{
+            Nothing,
+            AbstractVector{<:Integer},
+        } = nothing,
+        conf::Real = 0.95, store_trajectories::Bool = false
+    )
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     R = Int(n_reps)
@@ -690,25 +798,31 @@ function ExtinctionVortexSpec(demography::StochasticPVAModel;
     nx = _check_nonneg(quasi_extinction_threshold, :quasi_extinction_threshold)
     c = _check_conf(conf)
     eff_gen = genetics === nothing ? ParametricInbreedingCoupling(; ne_definition) :
-              genetics
+        genetics
     S = size(demography.U, 1)
     # Validate n0 early so invalid stage vectors fail at spec construction
     n0_clean = n0 isa AbstractVector ? collect(Float64, n0) : Float64(n0)
     _normalize_stage_vector(n0_clean, S, demography.stable_dist)
     stages = _resolve_affected_stages(S, affected_survival_stages, eff_gen)
-    return ExtinctionVortexSpec{typeof(eff_gen),typeof(n0_clean)}(demography, eff_gen,
-                                                                  n0_clean, H, R, nx,
-                                                                  stages, c,
-                                                                  store_trajectories)
+    return ExtinctionVortexSpec{typeof(eff_gen), typeof(n0_clean)}(
+        demography, eff_gen,
+        n0_clean, H, R, nx,
+        stages, c,
+        store_trajectories
+    )
 end
 
-function ExtinctionVortexSpec(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
-                              n_reps::Integer=500, quasi_extinction_threshold::Real=1,
-                              conf::Real=0.95, store_trajectories::Bool=false)
-    return ExtinctionVortexSpec(eco.demography; genetics=ParametricInbreedingCoupling(eco),
-                                n0, horizon, n_reps, quasi_extinction_threshold,
-                                affected_survival_stages=eco.affected_survival_stages, conf,
-                                store_trajectories)
+function ExtinctionVortexSpec(
+        eco::EcoEvoPVAModel; n0, horizon::Integer = 50,
+        n_reps::Integer = 500, quasi_extinction_threshold::Real = 1,
+        conf::Real = 0.95, store_trajectories::Bool = false
+    )
+    return ExtinctionVortexSpec(
+        eco.demography; genetics = ParametricInbreedingCoupling(eco),
+        n0, horizon, n_reps, quasi_extinction_threshold,
+        affected_survival_stages = eco.affected_survival_stages, conf,
+        store_trajectories
+    )
 end
 
 """
@@ -766,17 +880,19 @@ end
 # Shared coupled simulator engine for ExtinctionVortexSpec and GeneticRescueSpec.
 # Uses three separated Xoshiro sub-streams per replicate (env, demo, genetics) for exact
 # Common Random Numbers across paired comparisons, and zero boxed closure variables.
-function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupling, n0,
-                           horizon::Int, n_reps::Int, nx::Float64,
-                           affected_stages::Vector{Int}, conf::Float64,
-                           q_probs::Vector{Float64}, store_trajectories::Bool,
-                           base_seed::UInt64;
-                           sched_map::Dict{Int,Float64}=Dict{Int,Float64}(),
-                           pulse_size::Float64=0.0, frequency::Int=0, start_time::Int=1,
-                           trigger_n::Float64=0.0, trigger_f::Float64=1.0, cooldown::Int=1,
-                           max_events::Int=0, migrant_stage::Int=size(m.U, 1),
-                           outbreeding_penalty::Float64=0.0,
-                           recovery_threshold::Float64=Inf)
+function _run_coupled_core(
+        m::StochasticPVAModel, genetics::AbstractGeneticCoupling, n0,
+        horizon::Int, n_reps::Int, nx::Float64,
+        affected_stages::Vector{Int}, conf::Float64,
+        q_probs::Vector{Float64}, store_trajectories::Bool,
+        base_seed::UInt64;
+        sched_map::Dict{Int, Float64} = Dict{Int, Float64}(),
+        pulse_size::Float64 = 0.0, frequency::Int = 0, start_time::Int = 1,
+        trigger_n::Float64 = 0.0, trigger_f::Float64 = 1.0, cooldown::Int = 1,
+        max_events::Int = 0, migrant_stage::Int = size(m.U, 1),
+        outbreeding_penalty::Float64 = 0.0,
+        recovery_threshold::Float64 = Inf
+    )
     S = size(m.U, 1)
     n0_vec = _normalize_stage_vector(n0, S, m.stable_dist)
     n0_int = _normalize_integer_stages(n0_vec)
@@ -807,8 +923,10 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
     end
 
     init_tot = sum(n0_start)
-    rescue_enabled = (!isempty(sched_map) || frequency > 0 || trigger_n > 0.0 ||
-                      trigger_f < 1.0) && max_events > 0
+    rescue_enabled = (
+        !isempty(sched_map) || frequency > 0 || trigger_n > 0.0 ||
+            trigger_f < 1.0
+    ) && max_events > 0
     total_events = 0
     total_migrants_all = 0.0
     recovered_count = 0
@@ -870,8 +988,12 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
                     end
                 end
                 if nmig > 0.0
-                    out_mult = Float64(apply_gene_flow!(gstate, nmig, prev_tot, gen_rng;
-                                                        outbreeding_penalty))
+                    out_mult = Float64(
+                        apply_gene_flow!(
+                            gstate, nmig, prev_tot, gen_rng;
+                            outbreeding_penalty
+                        )
+                    )
                     if m.demographic_stochasticity
                         n_add = round(Int, nmig)
                         n_curr_int[migrant_stage] += n_add
@@ -894,9 +1016,11 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
                 surv_mult[j] = affected_mask[j] ? w_surv : 1.0
             end
 
-            new_tot = _step_mechanistic!(n_next, n_next_int, U_buf, F_buf, z_env, eps_buf,
-                                         m, n_curr, n_curr_int, env_rng, demo_rng,
-                                         surv_mult, w_fec)
+            new_tot = _step_mechanistic!(
+                n_next, n_next_int, U_buf, F_buf, z_env, eps_buf,
+                m, n_curr, n_curr_int, env_rng, demo_rng,
+                surv_mult, w_fec
+            )
             tot_mat[rep, t + 1] = new_tot
             if prev_tot > 0.0 && new_tot > 0.0
                 log_r_sum += log(new_tot / prev_tot)
@@ -946,18 +1070,22 @@ function _run_coupled_core(m::StochasticPVAModel, genetics::AbstractGeneticCoupl
             mean_fit[idx] = NaN
         end
     end
-    pva = _summarize_pva_runs(tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx,
-                              conf, q_probs, store_trajectories, mean_F)
+    pva = _summarize_pva_runs(
+        tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx,
+        conf, q_probs, store_trajectories, mean_F
+    )
     tte = Float64[]
     for h in hit_times
         if h >= 0
             push!(tte, Float64(h))
         end
     end
-    return (; pva, mean_F, mean_Ne, mean_fit, time_to_extinction=tte,
-            mean_events=total_events / n_reps,
-            mean_migrants=total_migrants_all / n_reps,
-            recovery_prob=recovered_count / n_reps)
+    return (;
+        pva, mean_F, mean_Ne, mean_fit, time_to_extinction = tte,
+        mean_events = total_events / n_reps,
+        mean_migrants = total_migrants_all / n_reps,
+        recovery_prob = recovered_count / n_reps,
+    )
 end
 
 """
@@ -970,18 +1098,22 @@ distribution, mean abundance ``\\bar{N}(t)``, mean inbreeding ``\\bar{F}(t)``, m
 effective population size ``\\bar{N}_e(t)``, and the vortex acceleration ratio relative to
 the paired demographic baseline without inbreeding depression.
 """
-function simulate_extinction_vortex(spec::ExtinctionVortexSpec; rng::AbstractRNG=Xoshiro(1))
+function simulate_extinction_vortex(spec::ExtinctionVortexSpec; rng::AbstractRNG = Xoshiro(1))
     q_probs = Float64[0.05, 0.25, 0.5, 0.75, 0.95]
     base_seed = rand(rng, UInt64)
-    vortex_run = _run_coupled_core(spec.demography, spec.genetics, spec.n0, spec.horizon,
-                                   spec.n_reps, spec.quasi_extinction_threshold,
-                                   spec.affected_survival_stages, spec.conf, q_probs,
-                                   spec.store_trajectories, base_seed)
+    vortex_run = _run_coupled_core(
+        spec.demography, spec.genetics, spec.n0, spec.horizon,
+        spec.n_reps, spec.quasi_extinction_threshold,
+        spec.affected_survival_stages, spec.conf, q_probs,
+        spec.store_trajectories, base_seed
+    )
     base_gen = baseline_coupling(spec.genetics)
-    base_run = _run_coupled_core(spec.demography, base_gen, spec.n0, spec.horizon,
-                                 spec.n_reps, spec.quasi_extinction_threshold,
-                                 spec.affected_survival_stages, spec.conf, q_probs,
-                                 spec.store_trajectories, base_seed)
+    base_run = _run_coupled_core(
+        spec.demography, base_gen, spec.n0, spec.horizon,
+        spec.n_reps, spec.quasi_extinction_threshold,
+        spec.affected_survival_stages, spec.conf, q_probs,
+        spec.store_trajectories, base_seed
+    )
 
     p_v = vortex_run.pva.final_extinction_prob
     p_b = base_run.pva.final_extinction_prob
@@ -996,13 +1128,15 @@ function simulate_extinction_vortex(spec::ExtinctionVortexSpec; rng::AbstractRNG
     tte_b = base_run.pva.mean_time_to_extinction
     time_ratio = (isfinite(tte_b) && isfinite(tte_v) && tte_v > 0.0) ? (tte_b / tte_v) : NaN
 
-    return ExtinctionVortexResult(vortex_run.pva, base_run.pva, copy(vortex_run.pva.times),
-                                  copy(vortex_run.pva.extinction_prob), p_v, p_b,
-                                  vortex_run.time_to_extinction, tte_v,
-                                  vortex_run.pva.median_time_to_extinction,
-                                  copy(vortex_run.pva.mean_abundance), vortex_run.mean_F,
-                                  vortex_run.mean_Ne, vortex_run.mean_fit, vortex_ratio,
-                                  time_ratio)
+    return ExtinctionVortexResult(
+        vortex_run.pva, base_run.pva, copy(vortex_run.pva.times),
+        copy(vortex_run.pva.extinction_prob), p_v, p_b,
+        vortex_run.time_to_extinction, tte_v,
+        vortex_run.pva.median_time_to_extinction,
+        copy(vortex_run.pva.mean_abundance), vortex_run.mean_F,
+        vortex_run.mean_Ne, vortex_run.mean_fit, vortex_ratio,
+        time_ratio
+    )
 end
 
 """
@@ -1015,32 +1149,44 @@ Convenience entry point for [`simulate_extinction_vortex`](@ref), constructing a
 [`ExtinctionVortexSpec`](@ref) when called directly on a demographic or eco-evolutionary
 model.
 """
-function extinction_vortex_pva(spec::ExtinctionVortexSpec; rng::AbstractRNG=Xoshiro(1))
+function extinction_vortex_pva(spec::ExtinctionVortexSpec; rng::AbstractRNG = Xoshiro(1))
     return simulate_extinction_vortex(spec; rng)
 end
 
-function extinction_vortex_pva(demography::StochasticPVAModel;
-                               genetics::Union{Nothing,AbstractGeneticCoupling}=nothing,
-                               ne_definition::Union{Nothing,
-                                                    AbstractEffectiveSizeDefinition}=nothing,
-                               n0, horizon::Integer=50, n_reps::Integer=500,
-                               quasi_extinction_threshold::Real=1,
-                               affected_survival_stages::Union{Nothing,
-                                                               AbstractVector{<:Integer}}=nothing,
-                               conf::Real=0.95, store_trajectories::Bool=false,
-                               rng::AbstractRNG=Xoshiro(1))
-    spec = ExtinctionVortexSpec(demography; genetics, ne_definition, n0, horizon, n_reps,
-                                quasi_extinction_threshold, affected_survival_stages, conf,
-                                store_trajectories)
+function extinction_vortex_pva(
+        demography::StochasticPVAModel;
+        genetics::Union{Nothing, AbstractGeneticCoupling} = nothing,
+        ne_definition::Union{
+            Nothing,
+            AbstractEffectiveSizeDefinition,
+        } = nothing,
+        n0, horizon::Integer = 50, n_reps::Integer = 500,
+        quasi_extinction_threshold::Real = 1,
+        affected_survival_stages::Union{
+            Nothing,
+            AbstractVector{<:Integer},
+        } = nothing,
+        conf::Real = 0.95, store_trajectories::Bool = false,
+        rng::AbstractRNG = Xoshiro(1)
+    )
+    spec = ExtinctionVortexSpec(
+        demography; genetics, ne_definition, n0, horizon, n_reps,
+        quasi_extinction_threshold, affected_survival_stages, conf,
+        store_trajectories
+    )
     return simulate_extinction_vortex(spec; rng)
 end
 
-function extinction_vortex_pva(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
-                               n_reps::Integer=500, quasi_extinction_threshold::Real=1,
-                               conf::Real=0.95, store_trajectories::Bool=false,
-                               rng::AbstractRNG=Xoshiro(1))
-    spec = ExtinctionVortexSpec(eco; n0, horizon, n_reps, quasi_extinction_threshold, conf,
-                                store_trajectories)
+function extinction_vortex_pva(
+        eco::EcoEvoPVAModel; n0, horizon::Integer = 50,
+        n_reps::Integer = 500, quasi_extinction_threshold::Real = 1,
+        conf::Real = 0.95, store_trajectories::Bool = false,
+        rng::AbstractRNG = Xoshiro(1)
+    )
+    spec = ExtinctionVortexSpec(
+        eco; n0, horizon, n_reps, quasi_extinction_threshold, conf,
+        store_trajectories
+    )
     return simulate_extinction_vortex(spec; rng)
 end
 
@@ -1075,7 +1221,7 @@ abundance-triggered rescue (`trigger_n`: trigger when extant ``N_t \\le`` `trigg
 and inbreeding-triggered rescue (`trigger_f`: trigger when ``F_t \\ge`` `trigger_f`), with
 minimum inter-event `cooldown` and budget cap `max_events`.
 """
-struct GeneticRescueSpec{C<:AbstractGeneticCoupling,N}
+struct GeneticRescueSpec{C <: AbstractGeneticCoupling, N}
     demography::StochasticPVAModel
     genetics::C
     n0::N
@@ -1097,23 +1243,29 @@ struct GeneticRescueSpec{C<:AbstractGeneticCoupling,N}
     conf::Float64
 end
 
-function GeneticRescueSpec(demography::StochasticPVAModel;
-                           genetics::Union{Nothing,AbstractGeneticCoupling}=nothing,
-                           ne_definition::Union{Nothing,
-                                                AbstractEffectiveSizeDefinition}=nothing,
-                           n0, horizon::Integer=50, n_reps::Integer=500,
-                           quasi_extinction_threshold::Real=1,
-                           recovery_threshold::Union{Nothing,Real}=nothing,
-                           pulse_size::Real=5,
-                           migrant_times::AbstractVector{<:Integer}=Int[],
-                           frequency::Integer=0, start_time::Integer=1,
-                           trigger_n::Real=0.0, trigger_f::Real=1.0, cooldown::Integer=1,
-                           max_events::Integer=horizon,
-                           migrant_stage::Integer=size(demography.U, 1),
-                           outbreeding_penalty::Real=0.0,
-                           affected_survival_stages::Union{Nothing,
-                                                           AbstractVector{<:Integer}}=nothing,
-                           conf::Real=0.95)
+function GeneticRescueSpec(
+        demography::StochasticPVAModel;
+        genetics::Union{Nothing, AbstractGeneticCoupling} = nothing,
+        ne_definition::Union{
+            Nothing,
+            AbstractEffectiveSizeDefinition,
+        } = nothing,
+        n0, horizon::Integer = 50, n_reps::Integer = 500,
+        quasi_extinction_threshold::Real = 1,
+        recovery_threshold::Union{Nothing, Real} = nothing,
+        pulse_size::Real = 5,
+        migrant_times::AbstractVector{<:Integer} = Int[],
+        frequency::Integer = 0, start_time::Integer = 1,
+        trigger_n::Real = 0.0, trigger_f::Real = 1.0, cooldown::Integer = 1,
+        max_events::Integer = horizon,
+        migrant_stage::Integer = size(demography.U, 1),
+        outbreeding_penalty::Real = 0.0,
+        affected_survival_stages::Union{
+            Nothing,
+            AbstractVector{<:Integer},
+        } = nothing,
+        conf::Real = 0.95
+    )
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     R = Int(n_reps)
@@ -1121,50 +1273,64 @@ function GeneticRescueSpec(demography::StochasticPVAModel;
     nx = _check_nonneg(quasi_extinction_threshold, :quasi_extinction_threshold)
     c = _check_conf(conf)
     eff_gen = genetics === nothing ? ParametricInbreedingCoupling(; ne_definition) :
-              genetics
+        genetics
     S = size(demography.U, 1)
     n0_clean = n0 isa AbstractVector ? collect(Float64, n0) : Float64(n0)
     n0_vec = _normalize_stage_vector(n0_clean, S, demography.stable_dist)
     rec_thresh = if recovery_threshold === nothing
         isfinite(demography.carrying_capacity) ? 0.5 * demography.carrying_capacity :
-        max(nx + 1.0, sum(n0_vec))
+            max(nx + 1.0, sum(n0_vec))
     else
         _check_pos(recovery_threshold, :recovery_threshold)
     end
-    ps = _check_nonneg(pulse_size, :pulse_size; errtype=GeneticsDomainError)
+    ps = _check_nonneg(pulse_size, :pulse_size; errtype = GeneticsDomainError)
     mtimes = Int[Int(t) for t in migrant_times]
     all(t -> 1 <= t <= H, mtimes) ||
-        throw(PVADomainError(:migrant_times, migrant_times,
-                             "all migrant_times must lie in 1:$H"))
+        throw(
+        PVADomainError(
+            :migrant_times, migrant_times,
+            "all migrant_times must lie in 1:$H"
+        )
+    )
     freq = Int(frequency)
     freq >= 0 || throw(PVADomainError(:frequency, frequency, "frequency must be >= 0"))
     st_t = Int(start_time)
     (1 <= st_t <= H) ||
         throw(PVADomainError(:start_time, start_time, "start_time must lie in 1:$H"))
     tn = _check_nonneg(trigger_n, :trigger_n)
-    tf = _check_prob(trigger_f, :trigger_f; errtype=GeneticsDomainError)
+    tf = _check_prob(trigger_f, :trigger_f; errtype = GeneticsDomainError)
     cd = Int(cooldown)
     cd >= 1 || throw(PVADomainError(:cooldown, cooldown, "cooldown must be >= 1"))
     me = Int(max_events)
     me >= 0 || throw(PVADomainError(:max_events, max_events, "max_events must be >= 0"))
     ms = Int(migrant_stage)
     (1 <= ms <= S) ||
-        throw(PVADomainError(:migrant_stage, migrant_stage,
-                             "migrant_stage must lie in 1:$S"))
-    δ = _check_prob(outbreeding_penalty, :outbreeding_penalty; strict_upper=true,
-                    errtype=GeneticsDomainError)
+        throw(
+        PVADomainError(
+            :migrant_stage, migrant_stage,
+            "migrant_stage must lie in 1:$S"
+        )
+    )
+    δ = _check_prob(
+        outbreeding_penalty, :outbreeding_penalty; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     stages = _resolve_affected_stages(S, affected_survival_stages, eff_gen)
-    return GeneticRescueSpec{typeof(eff_gen),typeof(n0_clean)}(demography, eff_gen,
-                                                               n0_clean, H, R, nx,
-                                                               rec_thresh, ps, mtimes,
-                                                               freq, st_t, tn, tf, cd, me,
-                                                               ms, δ, stages, c)
+    return GeneticRescueSpec{typeof(eff_gen), typeof(n0_clean)}(
+        demography, eff_gen,
+        n0_clean, H, R, nx,
+        rec_thresh, ps, mtimes,
+        freq, st_t, tn, tf, cd, me,
+        ms, δ, stages, c
+    )
 end
 
 function GeneticRescueSpec(eco::EcoEvoPVAModel; n0, kwargs...)
-    return GeneticRescueSpec(eco.demography; genetics=ParametricInbreedingCoupling(eco), n0,
-                             affected_survival_stages=eco.affected_survival_stages,
-                             kwargs...)
+    return GeneticRescueSpec(
+        eco.demography; genetics = ParametricInbreedingCoupling(eco), n0,
+        affected_survival_stages = eco.affected_survival_stages,
+        kwargs...
+    )
 end
 
 """
@@ -1203,41 +1369,47 @@ Random Numbers baseline, reporting extinction-probability reduction, final inbre
 reduction ``\\bar{F}_{\\text{base}}(T) - \\bar{F}_{\\text{resc}}(T)``, recovery probability
 ``P(N(T) \\ge N_{\\text{rec}})``, and mean realised rescue effort.
 """
-function simulate_genetic_rescue(spec::GeneticRescueSpec; rng::AbstractRNG=Xoshiro(1))
+function simulate_genetic_rescue(spec::GeneticRescueSpec; rng::AbstractRNG = Xoshiro(1))
     q_probs = Float64[0.05, 0.25, 0.5, 0.75, 0.95]
     base_seed = rand(rng, UInt64)
-    sched_map = Dict{Int,Float64}()
+    sched_map = Dict{Int, Float64}()
     for t in spec.migrant_times
         sched_map[t] = get(sched_map, t, 0.0) + spec.pulse_size
     end
 
-    base_run = _run_coupled_core(spec.demography, spec.genetics, spec.n0, spec.horizon,
-                                 spec.n_reps, spec.quasi_extinction_threshold,
-                                 spec.affected_survival_stages, spec.conf, q_probs, false,
-                                 base_seed; recovery_threshold=spec.recovery_threshold)
-    resc_run = _run_coupled_core(spec.demography, spec.genetics, spec.n0, spec.horizon,
-                                 spec.n_reps, spec.quasi_extinction_threshold,
-                                 spec.affected_survival_stages, spec.conf, q_probs, false,
-                                 base_seed; sched_map, pulse_size=spec.pulse_size,
-                                 frequency=spec.frequency, start_time=spec.start_time,
-                                 trigger_n=spec.trigger_n, trigger_f=spec.trigger_f,
-                                 cooldown=spec.cooldown, max_events=spec.max_events,
-                                 migrant_stage=spec.migrant_stage,
-                                 outbreeding_penalty=spec.outbreeding_penalty,
-                                 recovery_threshold=spec.recovery_threshold)
+    base_run = _run_coupled_core(
+        spec.demography, spec.genetics, spec.n0, spec.horizon,
+        spec.n_reps, spec.quasi_extinction_threshold,
+        spec.affected_survival_stages, spec.conf, q_probs, false,
+        base_seed; recovery_threshold = spec.recovery_threshold
+    )
+    resc_run = _run_coupled_core(
+        spec.demography, spec.genetics, spec.n0, spec.horizon,
+        spec.n_reps, spec.quasi_extinction_threshold,
+        spec.affected_survival_stages, spec.conf, q_probs, false,
+        base_seed; sched_map, pulse_size = spec.pulse_size,
+        frequency = spec.frequency, start_time = spec.start_time,
+        trigger_n = spec.trigger_n, trigger_f = spec.trigger_f,
+        cooldown = spec.cooldown, max_events = spec.max_events,
+        migrant_stage = spec.migrant_stage,
+        outbreeding_penalty = spec.outbreeding_penalty,
+        recovery_threshold = spec.recovery_threshold
+    )
 
     p_base = base_run.pva.final_extinction_prob
     p_resc = resc_run.pva.final_extinction_prob
     f_red = base_run.mean_F[end] - resc_run.mean_F[end]
 
-    return GeneticRescuePolicyResult(base_run.pva, resc_run.pva, copy(base_run.pva.times),
-                                     p_base, p_resc, p_base - p_resc,
-                                     base_run.recovery_prob, resc_run.recovery_prob,
-                                     resc_run.recovery_prob - base_run.recovery_prob,
-                                     base_run.mean_F, resc_run.mean_F, f_red,
-                                     base_run.mean_Ne, resc_run.mean_Ne,
-                                     resc_run.mean_events, resc_run.mean_migrants,
-                                     spec.recovery_threshold)
+    return GeneticRescuePolicyResult(
+        base_run.pva, resc_run.pva, copy(base_run.pva.times),
+        p_base, p_resc, p_base - p_resc,
+        base_run.recovery_prob, resc_run.recovery_prob,
+        resc_run.recovery_prob - base_run.recovery_prob,
+        base_run.mean_F, resc_run.mean_F, f_red,
+        base_run.mean_Ne, resc_run.mean_Ne,
+        resc_run.mean_events, resc_run.mean_migrants,
+        spec.recovery_threshold
+    )
 end
 
 """
@@ -1249,20 +1421,24 @@ end
 Convenience entry point for [`simulate_genetic_rescue`](@ref), constructing a
 [`GeneticRescueSpec`](@ref) when called directly on a demographic or eco-evolutionary model.
 """
-function genetic_rescue_pva(spec::GeneticRescueSpec; rng::AbstractRNG=Xoshiro(1))
+function genetic_rescue_pva(spec::GeneticRescueSpec; rng::AbstractRNG = Xoshiro(1))
     return simulate_genetic_rescue(spec; rng)
 end
 
-function genetic_rescue_pva(demography::StochasticPVAModel;
-                            genetics::Union{Nothing,AbstractGeneticCoupling}=nothing,
-                            ne_definition::Union{Nothing,
-                                                 AbstractEffectiveSizeDefinition}=nothing,
-                            n0, rng::AbstractRNG=Xoshiro(1), kwargs...)
+function genetic_rescue_pva(
+        demography::StochasticPVAModel;
+        genetics::Union{Nothing, AbstractGeneticCoupling} = nothing,
+        ne_definition::Union{
+            Nothing,
+            AbstractEffectiveSizeDefinition,
+        } = nothing,
+        n0, rng::AbstractRNG = Xoshiro(1), kwargs...
+    )
     spec = GeneticRescueSpec(demography; genetics, ne_definition, n0, kwargs...)
     return simulate_genetic_rescue(spec; rng)
 end
 
-function genetic_rescue_pva(eco::EcoEvoPVAModel; n0, rng::AbstractRNG=Xoshiro(1), kwargs...)
+function genetic_rescue_pva(eco::EcoEvoPVAModel; n0, rng::AbstractRNG = Xoshiro(1), kwargs...)
     spec = GeneticRescueSpec(eco; n0, kwargs...)
     return simulate_genetic_rescue(spec; rng)
 end

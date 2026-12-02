@@ -76,7 +76,7 @@ struct StochasticPVAModel
     density_dependence::Symbol
     carrying_capacity::Float64
     theta::Float64
-    dd_c_star::Union{Nothing,Float64}
+    dd_c_star::Union{Nothing, Float64}
     allee_threshold::Float64
     allee_type::Symbol
     allee_min_factor::Float64
@@ -84,30 +84,36 @@ struct StochasticPVAModel
     stable_dist::Vector{Float64}
 end
 
-function StochasticPVAModel(U::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Real};
-                            stage_names::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                            demographic_stochasticity::Bool=true,
-                            env_sd_survival=0.0,
-                            env_sd_fecundity=0.0,
-                            env_corr=nothing,
-                            env_autocorr::Real=0.0,
-                            catastrophe_prob::Real=0.0,
-                            catastrophe_survival_mult::Real=0.5,
-                            catastrophe_fecundity_mult::Real=0.5,
-                            density_dependence::Symbol=:none,
-                            carrying_capacity::Real=Inf,
-                            theta::Real=1.0,
-                            allee_threshold::Real=0.0,
-                            allee_type::Symbol=:none,
-                            allee_min_factor::Real=0.5)
+function StochasticPVAModel(
+        U::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Real};
+        stage_names::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        demographic_stochasticity::Bool = true,
+        env_sd_survival = 0.0,
+        env_sd_fecundity = 0.0,
+        env_corr = nothing,
+        env_autocorr::Real = 0.0,
+        catastrophe_prob::Real = 0.0,
+        catastrophe_survival_mult::Real = 0.5,
+        catastrophe_fecundity_mult::Real = 0.5,
+        density_dependence::Symbol = :none,
+        carrying_capacity::Real = Inf,
+        theta::Real = 1.0,
+        allee_threshold::Real = 0.0,
+        allee_type::Symbol = :none,
+        allee_min_factor::Real = 0.5
+    )
     Um, Fm = _validate_stage_matrices(U, F)
     S = size(Um, 1)
     snames = if stage_names === nothing
         S == 1 ? Symbol[:total] : Symbol[Symbol("stage_", i) for i in 1:S]
     else
         length(stage_names) == S ||
-            throw(PVADomainError(:stage_names, length(stage_names),
-                                 "stage_names length must equal n_stages = $S"))
+            throw(
+            PVADomainError(
+                :stage_names, length(stage_names),
+                "stage_names length must equal n_stages = $S"
+            )
+        )
         collect(Symbol, stage_names)
     end
     sd_s = _expand_stage_sd(env_sd_survival, S, :env_sd_survival)
@@ -115,50 +121,76 @@ function StochasticPVAModel(U::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Real}
     L = _build_env_cholesky(S, env_corr)
     ϕ = Float64(env_autocorr)
     (isfinite(ϕ) && -1.0 < ϕ < 1.0) ||
-        throw(PVADomainError(:env_autocorr, env_autocorr,
-                             "env_autocorr must lie strictly inside (-1, 1)"))
+        throw(
+        PVADomainError(
+            :env_autocorr, env_autocorr,
+            "env_autocorr must lie strictly inside (-1, 1)"
+        )
+    )
     p_cat = _check_prob(catastrophe_prob, :catastrophe_prob)
     c_surv = _check_prob(catastrophe_survival_mult, :catastrophe_survival_mult)
     c_fec = _check_prob(catastrophe_fecundity_mult, :catastrophe_fecundity_mult)
 
     density_dependence in VALID_DENSITY_MODES ||
-        throw(PVADomainError(:density_dependence, density_dependence,
-                             "density_dependence must be one of $(VALID_DENSITY_MODES)"))
+        throw(
+        PVADomainError(
+            :density_dependence, density_dependence,
+            "density_dependence must be one of $(VALID_DENSITY_MODES)"
+        )
+    )
     K = Float64(carrying_capacity)
     if density_dependence === :none
         (!isnan(K) && K > 0.0) ||
-            throw(PVADomainError(:carrying_capacity, carrying_capacity,
-                                 "carrying_capacity must be > 0"))
+            throw(
+            PVADomainError(
+                :carrying_capacity, carrying_capacity,
+                "carrying_capacity must be > 0"
+            )
+        )
     else
         (isfinite(K) && K > 0.0) ||
-            throw(PVADomainError(:carrying_capacity, carrying_capacity,
-                                 "carrying_capacity must be finite and > 0 when density_dependence = :$(density_dependence)"))
+            throw(
+            PVADomainError(
+                :carrying_capacity, carrying_capacity,
+                "carrying_capacity must be finite and > 0 when density_dependence = :$(density_dependence)"
+            )
+        )
     end
     θ = _check_pos(theta, :theta)
     c_star = density_dependence in (:ricker, :beverton_holt, :theta_logistic) ?
-             _calibrate_fecundity_multiplier(Um, Fm) : nothing
+        _calibrate_fecundity_multiplier(Um, Fm) : nothing
 
     allee_type in VALID_ALLEE_MODES ||
-        throw(PVADomainError(:allee_type, allee_type,
-                             "allee_type must be one of $(VALID_ALLEE_MODES)"))
+        throw(
+        PVADomainError(
+            :allee_type, allee_type,
+            "allee_type must be one of $(VALID_ALLEE_MODES)"
+        )
+    )
     A = _check_nonneg(allee_threshold, :allee_threshold)
     eff_allee = (A > 0.0 && allee_type === :none) ? :strong :
-                (A == 0.0 ? :none : allee_type)
-    a_min = _check_prob(allee_min_factor, :allee_min_factor; strict_lower=true,
-                        strict_upper=true)
+        (A == 0.0 ? :none : allee_type)
+    a_min = _check_prob(
+        allee_min_factor, :allee_min_factor; strict_lower = true,
+        strict_upper = true
+    )
 
-    base_s = vec(sum(Um; dims=1))
+    base_s = vec(sum(Um; dims = 1))
     sdist = _stable_distribution_vec(Um .+ Fm)
-    return StochasticPVAModel(Um, Fm, snames, demographic_stochasticity, sd_s, sd_f, L, ϕ,
-                              p_cat, c_surv, c_fec, density_dependence, K, θ, c_star, A,
-                              eff_allee, a_min, base_s, sdist)
+    return StochasticPVAModel(
+        Um, Fm, snames, demographic_stochasticity, sd_s, sd_f, L, ϕ,
+        p_cat, c_surv, c_fec, density_dependence, K, θ, c_star, A,
+        eff_allee, a_min, base_s, sdist
+    )
 end
 
 function StochasticPVAModel(; survival::Real, fecundity::Real, kwargs...)
     s = _check_prob(survival, :survival)
     f = _check_nonneg(fecundity, :fecundity)
-    return StochasticPVAModel(reshape(Float64[s], 1, 1), reshape(Float64[f], 1, 1);
-                              kwargs...)
+    return StochasticPVAModel(
+        reshape(Float64[s], 1, 1), reshape(Float64[f], 1, 1);
+        kwargs...
+    )
 end
 
 """
@@ -182,7 +214,7 @@ stable_stage_distribution(m::StochasticPVAModel) = copy(m.stable_dist)
     (dd === :none || dd === :ceiling) && return 1.0
     ratio = N / m.carrying_capacity
     c = m.dd_c_star
-    if dd === :ricker
+    return if dd === :ricker
         if c === nothing
             return exp(-ratio)
         else
@@ -214,14 +246,16 @@ end
 end
 
 # Core one-step updater shared by StochasticPVAModel, EcoEvoPVAModel, and translocations.
-function _step_mechanistic!(n_next::Vector{Float64}, n_next_int::Vector{Int},
-                            U_buf::Matrix{Float64}, F_buf::Matrix{Float64},
-                            z_env::Vector{Float64}, eps_buf::Vector{Float64},
-                            m::StochasticPVAModel, n_curr::Vector{Float64},
-                            n_curr_int::Vector{Int}, env_rng::AbstractRNG,
-                            demo_rng::AbstractRNG,
-                            surv_stage_mult::Union{Nothing,Vector{Float64}}=nothing,
-                            fec_global_mult::Float64=1.0)
+function _step_mechanistic!(
+        n_next::Vector{Float64}, n_next_int::Vector{Int},
+        U_buf::Matrix{Float64}, F_buf::Matrix{Float64},
+        z_env::Vector{Float64}, eps_buf::Vector{Float64},
+        m::StochasticPVAModel, n_curr::Vector{Float64},
+        n_curr_int::Vector{Int}, env_rng::AbstractRNG,
+        demo_rng::AbstractRNG,
+        surv_stage_mult::Union{Nothing, Vector{Float64}} = nothing,
+        fec_global_mult::Float64 = 1.0
+    )
     S = size(m.U, 1)
     dim = 2 * S
 
@@ -272,8 +306,10 @@ function _step_mechanistic!(n_next::Vector{Float64}, n_next_int::Vector{Int},
         end
         s_extra = surv_stage_mult === nothing ? 1.0 : surv_stage_mult[j]
         s_scale = base_sj > 0.0 ?
-                  clamp((sj_env / base_sj) * cat_s * s_extra, 0.0,
-                        1.0 / base_sj) : 0.0
+            clamp(
+                (sj_env / base_sj) * cat_s * s_extra, 0.0,
+                1.0 / base_sj
+            ) : 0.0
 
         sd_fj = m.env_sd_fecundity[j]
         f_env = sd_fj > 0.0 ? exp(sd_fj * z_env[S + j] - 0.5 * sd_fj * sd_fj) : 1.0
@@ -373,7 +409,7 @@ struct PVAResult
     extinction_ci_lower::Vector{Float64}
     extinction_ci_upper::Vector{Float64}
     final_extinction_prob::Float64
-    final_extinction_ci::Tuple{Float64,Float64}
+    final_extinction_ci::Tuple{Float64, Float64}
     mean_time_to_extinction::Float64
     median_time_to_extinction::Float64
     unconditional_median_time::Float64
@@ -388,15 +424,17 @@ struct PVAResult
     n0::Vector{Float64}
     quasi_extinction_threshold::Float64
     conf::Float64
-    trajectories::Union{Nothing,Matrix{Float64}}
-    mean_inbreeding::Union{Nothing,Vector{Float64}}
+    trajectories::Union{Nothing, Matrix{Float64}}
+    mean_inbreeding::Union{Nothing, Vector{Float64}}
 end
 
-function _summarize_pva_runs(tot_mat::Matrix{Float64}, hit_times::Vector{Int},
-                             r_rep_means::Vector{Float64}, n_valid_r::Int,
-                             n0_vec::Vector{Float64}, nx::Float64, conf::Float64,
-                             q_probs::Vector{Float64}, store_trajectories::Bool,
-                             mean_F::Union{Nothing,Vector{Float64}}=nothing)
+function _summarize_pva_runs(
+        tot_mat::Matrix{Float64}, hit_times::Vector{Int},
+        r_rep_means::Vector{Float64}, n_valid_r::Int,
+        n0_vec::Vector{Float64}, nx::Float64, conf::Float64,
+        q_probs::Vector{Float64}, store_trajectories::Bool,
+        mean_F::Union{Nothing, Vector{Float64}} = nothing
+    )
     n_reps, T1 = size(tot_mat)
     horizon = T1 - 1
     times = collect(0:horizon)
@@ -448,11 +486,13 @@ function _summarize_pva_runs(tot_mat::Matrix{Float64}, hit_times::Vector{Int},
     rs_mean = n_valid_r > 0 ? mean(@view r_rep_means[1:n_valid_r]) : NaN
     rs_se = n_valid_r > 1 ? std(@view r_rep_means[1:n_valid_r]) / sqrt(n_valid_r) : 0.0
 
-    return PVAResult(times, ext_prob, ci_lo, ci_hi, ext_prob[end],
-                     (ci_lo[end], ci_hi[end]), mean_tte, med_tte, uncond_med, mean_ab,
-                     med_ab, copy(q_probs), q_mat, rs_mean, rs_se, n_reps, horizon,
-                     copy(n0_vec), nx, conf, store_trajectories ? copy(tot_mat) : nothing,
-                     mean_F)
+    return PVAResult(
+        times, ext_prob, ci_lo, ci_hi, ext_prob[end],
+        (ci_lo[end], ci_hi[end]), mean_tte, med_tte, uncond_med, mean_ab,
+        med_ab, copy(q_probs), q_mat, rs_mean, rs_se, n_reps, horizon,
+        copy(n0_vec), nx, conf, store_trajectories ? copy(tot_mat) : nothing,
+        mean_F
+    )
 end
 
 """
@@ -469,11 +509,13 @@ Uses separated per-replicate environmental and demographic sub-streams derived f
 so Common Random Numbers (CRN) remain tightly coupled across vital-rate perturbations,
 minimum viable population searches, and management interventions.
 """
-function simulate_pva(model::StochasticPVAModel; n0, horizon::Integer=50,
-                      n_reps::Integer=1000, quasi_extinction_threshold::Real=1,
-                      conf::Real=0.95,
-                      quantile_probs::AbstractVector{<:Real}=[0.05, 0.25, 0.5, 0.75, 0.95],
-                      store_trajectories::Bool=false, rng::AbstractRNG=Xoshiro(1))
+function simulate_pva(
+        model::StochasticPVAModel; n0, horizon::Integer = 50,
+        n_reps::Integer = 1000, quasi_extinction_threshold::Real = 1,
+        conf::Real = 0.95,
+        quantile_probs::AbstractVector{<:Real} = [0.05, 0.25, 0.5, 0.75, 0.95],
+        store_trajectories::Bool = false, rng::AbstractRNG = Xoshiro(1)
+    )
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     R = Int(n_reps)
@@ -529,8 +571,10 @@ function simulate_pva(model::StochasticPVAModel; n0, horizon::Integer=50,
         log_r_cnt = 0
 
         for t in 1:H
-            new_tot = _step_mechanistic!(n_next, n_next_int, U_buf, F_buf, z_env, eps_buf,
-                                         model, n_curr, n_curr_int, env_rng, demo_rng)
+            new_tot = _step_mechanistic!(
+                n_next, n_next_int, U_buf, F_buf, z_env, eps_buf,
+                model, n_curr, n_curr_int, env_rng, demo_rng
+            )
             tot_mat[rep, t + 1] = new_tot
             if prev_tot > 0.0 && new_tot > 0.0
                 log_r_sum += log(new_tot / prev_tot)
@@ -550,8 +594,10 @@ function simulate_pva(model::StochasticPVAModel; n0, horizon::Integer=50,
         end
     end
 
-    return _summarize_pva_runs(tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx, c,
-                               q_probs, store_trajectories)
+    return _summarize_pva_runs(
+        tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx, c,
+        q_probs, store_trajectories
+    )
 end
 
 # ==============================================================================
@@ -587,12 +633,14 @@ struct PVAElasticityResult
     delta::Float64
 end
 
-function _rebuild_stochastic_model(m::StochasticPVAModel; U=m.U, F=m.F,
-                                   env_sd_survival=m.env_sd_survival,
-                                   env_sd_fecundity=m.env_sd_fecundity,
-                                   catastrophe_prob=m.catastrophe_prob,
-                                   carrying_capacity=m.carrying_capacity,
-                                   allee_threshold=m.allee_threshold)
+function _rebuild_stochastic_model(
+        m::StochasticPVAModel; U = m.U, F = m.F,
+        env_sd_survival = m.env_sd_survival,
+        env_sd_fecundity = m.env_sd_fecundity,
+        catastrophe_prob = m.catastrophe_prob,
+        carrying_capacity = m.carrying_capacity,
+        allee_threshold = m.allee_threshold
+    )
     # Reconstruct exact correlation matrix R = L * L'
     R = m.env_chol * m.env_chol'
     # Clamp diagonal to 1.0 cleanly for floating-point hygiene
@@ -600,15 +648,17 @@ function _rebuild_stochastic_model(m::StochasticPVAModel; U=m.U, F=m.F,
         R[i, i] = 1.0
     end
     R = 0.5 .* (R .+ R')
-    return StochasticPVAModel(U, F; stage_names=m.stage_names,
-                              demographic_stochasticity=m.demographic_stochasticity,
-                              env_sd_survival, env_sd_fecundity, env_corr=R,
-                              env_autocorr=m.env_autocorr, catastrophe_prob,
-                              catastrophe_survival_mult=m.catastrophe_survival_mult,
-                              catastrophe_fecundity_mult=m.catastrophe_fecundity_mult,
-                              density_dependence=m.density_dependence, carrying_capacity,
-                              theta=m.theta, allee_threshold, allee_type=m.allee_type,
-                              allee_min_factor=m.allee_min_factor)
+    return StochasticPVAModel(
+        U, F; stage_names = m.stage_names,
+        demographic_stochasticity = m.demographic_stochasticity,
+        env_sd_survival, env_sd_fecundity, env_corr = R,
+        env_autocorr = m.env_autocorr, catastrophe_prob,
+        catastrophe_survival_mult = m.catastrophe_survival_mult,
+        catastrophe_fecundity_mult = m.catastrophe_fecundity_mult,
+        density_dependence = m.density_dependence, carrying_capacity,
+        theta = m.theta, allee_threshold, allee_type = m.allee_type,
+        allee_min_factor = m.allee_min_factor
+    )
 end
 
 function _scale_U_clamped(U::Matrix{Float64}, factor::Float64)
@@ -622,25 +672,31 @@ function _scale_U_clamped(U::Matrix{Float64}, factor::Float64)
     return U_new
 end
 
-function _crn_central_diff(eval_fn, val0::Float64, lo_model, hi_model, lo_val::Float64,
-                           hi_val::Float64, base_res::PVAResult)
+function _crn_central_diff(
+        eval_fn, val0::Float64, lo_model, hi_model, lo_val::Float64,
+        hi_val::Float64, base_res::PVAResult
+    )
     h = hi_val - lo_val
     res_lo = eval_fn(lo_model)
     res_hi = eval_fn(hi_model)
     d_pext = (res_hi.final_extinction_prob - res_lo.final_extinction_prob) / h
     e_pext = base_res.final_extinction_prob > 0.0 ?
-             (val0 / base_res.final_extinction_prob) * d_pext : NaN
+        (val0 / base_res.final_extinction_prob) * d_pext : NaN
     d_rs = (res_hi.stochastic_growth_rate - res_lo.stochastic_growth_rate) / h
-    e_rs = (isfinite(base_res.stochastic_growth_rate) &&
-            abs(base_res.stochastic_growth_rate) > 1e-12) ?
-           (val0 / abs(base_res.stochastic_growth_rate)) * d_rs : NaN
-    d_tte = (isfinite(res_hi.mean_time_to_extinction) &&
-             isfinite(res_lo.mean_time_to_extinction)) ?
-            (res_hi.mean_time_to_extinction - res_lo.mean_time_to_extinction) / h : NaN
+    e_rs = (
+            isfinite(base_res.stochastic_growth_rate) &&
+            abs(base_res.stochastic_growth_rate) > 1.0e-12
+        ) ?
+        (val0 / abs(base_res.stochastic_growth_rate)) * d_rs : NaN
+    d_tte = (
+            isfinite(res_hi.mean_time_to_extinction) &&
+            isfinite(res_lo.mean_time_to_extinction)
+        ) ?
+        (res_hi.mean_time_to_extinction - res_lo.mean_time_to_extinction) / h : NaN
     return d_pext, e_pext, d_rs, e_rs, d_tte
 end
 
-struct _PVACRNRunner{M,N}
+struct _PVACRNRunner{M, N}
     n0::N
     horizon::Int
     n_reps::Int
@@ -649,8 +705,10 @@ struct _PVACRNRunner{M,N}
 end
 
 function (r::_PVACRNRunner)(model)
-    return simulate_pva(model; n0=r.n0, horizon=r.horizon, n_reps=r.n_reps,
-                        quasi_extinction_threshold=r.nx, rng=Xoshiro(r.seed))
+    return simulate_pva(
+        model; n0 = r.n0, horizon = r.horizon, n_reps = r.n_reps,
+        quasi_extinction_threshold = r.nx, rng = Xoshiro(r.seed)
+    )
 end
 
 """
@@ -664,14 +722,18 @@ final quasi-extinction probability ``P_{\\text{ext}}(T)``, stochastic growth rat
 and threat parameters (`:survival`, `:fecundity`, `:env_sd_survival`, `:env_sd_fecundity`,
 `:catastrophe_prob`, `:carrying_capacity`, `:allee_threshold`).
 """
-function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
-                        n_reps::Integer=1000, quasi_extinction_threshold::Real=1,
-                        delta::Real=0.05, rng::AbstractRNG=Xoshiro(1))
-    δ = _check_prob(delta, :delta; strict_lower=true, strict_upper=true)
+function pva_elasticity(
+        model::StochasticPVAModel; n0, horizon::Integer = 50,
+        n_reps::Integer = 1000, quasi_extinction_threshold::Real = 1,
+        delta::Real = 0.05, rng::AbstractRNG = Xoshiro(1)
+    )
+    δ = _check_prob(delta, :delta; strict_lower = true, strict_upper = true)
     seed = rand(rng, UInt64)
-    runner = _PVACRNRunner{StochasticPVAModel,typeof(n0)}(n0, Int(horizon), Int(n_reps),
-                                                          Float64(quasi_extinction_threshold),
-                                                          seed)
+    runner = _PVACRNRunner{StochasticPVAModel, typeof(n0)}(
+        n0, Int(horizon), Int(n_reps),
+        Float64(quasi_extinction_threshold),
+        seed
+    )
     base_res = runner(model)
 
     params = Symbol[]
@@ -685,13 +747,15 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
     # 1. Survival (scaled proportionally across stages)
     s0 = mean(model.base_stage_survival)
     if s0 > 0.0
-        lo_m = _rebuild_stochastic_model(model; U=_scale_U_clamped(model.U, 1.0 - δ))
-        hi_m = _rebuild_stochastic_model(model; U=_scale_U_clamped(model.U, 1.0 + δ))
+        lo_m = _rebuild_stochastic_model(model; U = _scale_U_clamped(model.U, 1.0 - δ))
+        hi_m = _rebuild_stochastic_model(model; U = _scale_U_clamped(model.U, 1.0 + δ))
         lo_s = mean(lo_m.base_stage_survival)
         hi_s = mean(hi_m.base_stage_survival)
         if hi_s > lo_s
-            ds, de, rs, re, ts = _crn_central_diff(runner, s0, lo_m, hi_m, lo_s, hi_s,
-                                                   base_res)
+            ds, de, rs, re, ts = _crn_central_diff(
+                runner, s0, lo_m, hi_m, lo_s, hi_s,
+                base_res
+            )
             push!(params, :survival)
             push!(base_vals, s0)
             push!(ext_sens, ds)
@@ -703,12 +767,14 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
     end
 
     # 2. Fecundity
-    f0 = mean(sum(model.F; dims=1))
+    f0 = mean(sum(model.F; dims = 1))
     if f0 > 0.0
-        lo_m = _rebuild_stochastic_model(model; F=model.F .* (1.0 - δ))
-        hi_m = _rebuild_stochastic_model(model; F=model.F .* (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, f0, lo_m, hi_m, f0 * (1.0 - δ),
-                                               f0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_stochastic_model(model; F = model.F .* (1.0 - δ))
+        hi_m = _rebuild_stochastic_model(model; F = model.F .* (1.0 + δ))
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, f0, lo_m, hi_m, f0 * (1.0 - δ),
+            f0 * (1.0 + δ), base_res
+        )
         push!(params, :fecundity)
         push!(base_vals, f0)
         push!(ext_sens, ds)
@@ -721,12 +787,18 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
     # 3. Environmental survival SD
     es0 = mean(model.env_sd_survival)
     if es0 > 0.0
-        lo_m = _rebuild_stochastic_model(model;
-                                         env_sd_survival=model.env_sd_survival .* (1.0 - δ))
-        hi_m = _rebuild_stochastic_model(model;
-                                         env_sd_survival=model.env_sd_survival .* (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, es0, lo_m, hi_m, es0 * (1.0 - δ),
-                                               es0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_stochastic_model(
+            model;
+            env_sd_survival = model.env_sd_survival .* (1.0 - δ)
+        )
+        hi_m = _rebuild_stochastic_model(
+            model;
+            env_sd_survival = model.env_sd_survival .* (1.0 + δ)
+        )
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, es0, lo_m, hi_m, es0 * (1.0 - δ),
+            es0 * (1.0 + δ), base_res
+        )
         push!(params, :env_sd_survival)
         push!(base_vals, es0)
         push!(ext_sens, ds)
@@ -739,14 +811,20 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
     # 4. Environmental fecundity SD
     ef0 = mean(model.env_sd_fecundity)
     if ef0 > 0.0
-        lo_m = _rebuild_stochastic_model(model;
-                                         env_sd_fecundity=model.env_sd_fecundity .*
-                                                          (1.0 - δ))
-        hi_m = _rebuild_stochastic_model(model;
-                                         env_sd_fecundity=model.env_sd_fecundity .*
-                                                          (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, ef0, lo_m, hi_m, ef0 * (1.0 - δ),
-                                               ef0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_stochastic_model(
+            model;
+            env_sd_fecundity = model.env_sd_fecundity .*
+                (1.0 - δ)
+        )
+        hi_m = _rebuild_stochastic_model(
+            model;
+            env_sd_fecundity = model.env_sd_fecundity .*
+                (1.0 + δ)
+        )
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, ef0, lo_m, hi_m, ef0 * (1.0 - δ),
+            ef0 * (1.0 + δ), base_res
+        )
         push!(params, :env_sd_fecundity)
         push!(base_vals, ef0)
         push!(ext_sens, ds)
@@ -762,10 +840,12 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
         lo_p = max(0.0, pc0 * (1.0 - δ))
         hi_p = min(1.0, pc0 * (1.0 + δ))
         if hi_p > lo_p
-            lo_m = _rebuild_stochastic_model(model; catastrophe_prob=lo_p)
-            hi_m = _rebuild_stochastic_model(model; catastrophe_prob=hi_p)
-            ds, de, rs, re, ts = _crn_central_diff(runner, pc0, lo_m, hi_m, lo_p, hi_p,
-                                                   base_res)
+            lo_m = _rebuild_stochastic_model(model; catastrophe_prob = lo_p)
+            hi_m = _rebuild_stochastic_model(model; catastrophe_prob = hi_p)
+            ds, de, rs, re, ts = _crn_central_diff(
+                runner, pc0, lo_m, hi_m, lo_p, hi_p,
+                base_res
+            )
             push!(params, :catastrophe_prob)
             push!(base_vals, pc0)
             push!(ext_sens, ds)
@@ -779,10 +859,12 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
     # 6. Carrying capacity
     if model.density_dependence !== :none && isfinite(model.carrying_capacity)
         K0 = model.carrying_capacity
-        lo_m = _rebuild_stochastic_model(model; carrying_capacity=K0 * (1.0 - δ))
-        hi_m = _rebuild_stochastic_model(model; carrying_capacity=K0 * (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, K0, lo_m, hi_m, K0 * (1.0 - δ),
-                                               K0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_stochastic_model(model; carrying_capacity = K0 * (1.0 - δ))
+        hi_m = _rebuild_stochastic_model(model; carrying_capacity = K0 * (1.0 + δ))
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, K0, lo_m, hi_m, K0 * (1.0 - δ),
+            K0 * (1.0 + δ), base_res
+        )
         push!(params, :carrying_capacity)
         push!(base_vals, K0)
         push!(ext_sens, ds)
@@ -795,10 +877,12 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
     # 7. Allee threshold
     if model.allee_type !== :none && model.allee_threshold > 0.0
         A0 = model.allee_threshold
-        lo_m = _rebuild_stochastic_model(model; allee_threshold=A0 * (1.0 - δ))
-        hi_m = _rebuild_stochastic_model(model; allee_threshold=A0 * (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, A0, lo_m, hi_m, A0 * (1.0 - δ),
-                                               A0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_stochastic_model(model; allee_threshold = A0 * (1.0 - δ))
+        hi_m = _rebuild_stochastic_model(model; allee_threshold = A0 * (1.0 + δ))
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, A0, lo_m, hi_m, A0 * (1.0 - δ),
+            A0 * (1.0 + δ), base_res
+        )
         push!(params, :allee_threshold)
         push!(base_vals, A0)
         push!(ext_sens, ds)
@@ -808,6 +892,8 @@ function pva_elasticity(model::StochasticPVAModel; n0, horizon::Integer=50,
         push!(tte_sens, ts)
     end
 
-    return PVAElasticityResult(params, base_vals, ext_sens, ext_elas, r_sens, r_elas,
-                               tte_sens, base_res, δ)
+    return PVAElasticityResult(
+        params, base_vals, ext_sens, ext_elas, r_sens, r_elas,
+        tte_sens, base_res, δ
+    )
 end

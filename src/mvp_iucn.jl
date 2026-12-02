@@ -28,7 +28,7 @@ the smallest initial population size ``N_{\\min}`` achieving quasi-extinction ri
 struct MVPResult
     mvp::Float64
     extinction_prob::Float64
-    extinction_ci::Tuple{Float64,Float64}
+    extinction_ci::Tuple{Float64, Float64}
     max_ext_prob::Float64
     horizon::Int
     quasi_extinction_threshold::Float64
@@ -37,8 +37,10 @@ struct MVPResult
     stage_vector::Vector{Float64}
 end
 
-function _mvp_stage_vector(N::Real, model::StochasticPVAModel,
-                           stage_proportions::Union{Nothing,Vector{Float64}})
+function _mvp_stage_vector(
+        N::Real, model::StochasticPVAModel,
+        stage_proportions::Union{Nothing, Vector{Float64}}
+    )
     props = stage_proportions === nothing ? model.stable_dist : stage_proportions
     return Float64(N) .* props
 end
@@ -67,15 +69,17 @@ quasi-extinction probability over `horizon` time steps does not exceed `max_ext_
   `(mu, sigma2)`), solves ``G(T \\mid \\mu, \\sigma^2, \\ln(N_0 / N_x)) = \\alpha`` to
   machine precision via monotone bisection in log-distance ``d = \\ln(N_0 / N_x)``.
 """
-function minimum_viable_population(model::Union{StochasticPVAModel,EcoEvoPVAModel};
-                                   max_ext_prob::Real=0.05, horizon::Integer=100,
-                                   quasi_extinction_threshold::Real=1,
-                                   n_reps::Integer=1000,
-                                   n_min::Union{Nothing,Integer}=nothing,
-                                   n_max::Integer=10_000, max_expand::Integer=6,
-                                   stage_proportions::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                                   seed::Integer=1, conf::Real=0.95)
-    α = _check_prob(max_ext_prob, :max_ext_prob; strict_lower=true, strict_upper=true)
+function minimum_viable_population(
+        model::Union{StochasticPVAModel, EcoEvoPVAModel};
+        max_ext_prob::Real = 0.05, horizon::Integer = 100,
+        quasi_extinction_threshold::Real = 1,
+        n_reps::Integer = 1000,
+        n_min::Union{Nothing, Integer} = nothing,
+        n_max::Integer = 10_000, max_expand::Integer = 6,
+        stage_proportions::Union{Nothing, AbstractVector{<:Real}} = nothing,
+        seed::Integer = 1, conf::Real = 0.95
+    )
+    α = _check_prob(max_ext_prob, :max_ext_prob; strict_lower = true, strict_upper = true)
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     nx = _check_nonneg(quasi_extinction_threshold, :quasi_extinction_threshold)
@@ -89,12 +93,20 @@ function minimum_viable_population(model::Union{StochasticPVAModel,EcoEvoPVAMode
         nothing
     else
         length(stage_proportions) == S ||
-            throw(PVADomainError(:stage_proportions, length(stage_proportions),
-                                 "stage_proportions length must equal n_stages = $S"))
+            throw(
+            PVADomainError(
+                :stage_proportions, length(stage_proportions),
+                "stage_proportions length must equal n_stages = $S"
+            )
+        )
         pv = collect(Float64, stage_proportions)
         (all(x -> isfinite(x) && x >= 0.0, pv) && sum(pv) > 0.0) ||
-            throw(PVADomainError(:stage_proportions, stage_proportions,
-                                 "stage_proportions must be nonnegative with positive sum"))
+            throw(
+            PVADomainError(
+                :stage_proportions, stage_proportions,
+                "stage_proportions must be nonnegative with positive sum"
+            )
+        )
         pv ./ sum(pv)
     end
 
@@ -106,32 +118,42 @@ function minimum_viable_population(model::Union{StochasticPVAModel,EcoEvoPVAMode
     evals = 0
     # Evaluate at lo
     vec_lo = _mvp_stage_vector(lo, demo, props)
-    res_lo = simulate_pva(model; n0=vec_lo, horizon=H, n_reps=R,
-                          quasi_extinction_threshold=nx, conf=c, rng=Xoshiro(seed_u))
+    res_lo = simulate_pva(
+        model; n0 = vec_lo, horizon = H, n_reps = R,
+        quasi_extinction_threshold = nx, conf = c, rng = Xoshiro(seed_u)
+    )
     evals += 1
     if res_lo.final_extinction_prob <= α
-        return MVPResult(Float64(lo), res_lo.final_extinction_prob,
-                         res_lo.final_extinction_ci, α, H, nx, true, evals, res_lo.n0)
+        return MVPResult(
+            Float64(lo), res_lo.final_extinction_prob,
+            res_lo.final_extinction_ci, α, H, nx, true, evals, res_lo.n0
+        )
     end
 
     # Bracket feasible upper bound hi (doubling up to max_expand times)
     vec_hi = _mvp_stage_vector(hi, demo, props)
-    res_hi = simulate_pva(model; n0=vec_hi, horizon=H, n_reps=R,
-                          quasi_extinction_threshold=nx, conf=c, rng=Xoshiro(seed_u))
+    res_hi = simulate_pva(
+        model; n0 = vec_hi, horizon = H, n_reps = R,
+        quasi_extinction_threshold = nx, conf = c, rng = Xoshiro(seed_u)
+    )
     evals += 1
     expands = 0
     while res_hi.final_extinction_prob > α && expands < Int(max_expand)
         lo = hi
         hi = hi * 2
         vec_hi = _mvp_stage_vector(hi, demo, props)
-        res_hi = simulate_pva(model; n0=vec_hi, horizon=H, n_reps=R,
-                              quasi_extinction_threshold=nx, conf=c, rng=Xoshiro(seed_u))
+        res_hi = simulate_pva(
+            model; n0 = vec_hi, horizon = H, n_reps = R,
+            quasi_extinction_threshold = nx, conf = c, rng = Xoshiro(seed_u)
+        )
         evals += 1
         expands += 1
     end
     if res_hi.final_extinction_prob > α
-        return MVPResult(Float64(hi), res_hi.final_extinction_prob,
-                         res_hi.final_extinction_ci, α, H, nx, false, evals, res_hi.n0)
+        return MVPResult(
+            Float64(hi), res_hi.final_extinction_prob,
+            res_hi.final_extinction_ci, α, H, nx, false, evals, res_hi.n0
+        )
     end
 
     # Monotone integer bisection on (lo, hi] where lo is infeasible and hi is feasible
@@ -140,8 +162,10 @@ function minimum_viable_population(model::Union{StochasticPVAModel,EcoEvoPVAMode
     while hi - lo > 1
         mid = lo + fld(hi - lo, 2)
         vec_mid = _mvp_stage_vector(mid, demo, props)
-        res_mid = simulate_pva(model; n0=vec_mid, horizon=H, n_reps=R,
-                               quasi_extinction_threshold=nx, conf=c, rng=Xoshiro(seed_u))
+        res_mid = simulate_pva(
+            model; n0 = vec_mid, horizon = H, n_reps = R,
+            quasi_extinction_threshold = nx, conf = c, rng = Xoshiro(seed_u)
+        )
         evals += 1
         if res_mid.final_extinction_prob <= α
             hi = mid
@@ -152,17 +176,21 @@ function minimum_viable_population(model::Union{StochasticPVAModel,EcoEvoPVAMode
         end
     end
 
-    return MVPResult(Float64(best_N), best_res.final_extinction_prob,
-                     best_res.final_extinction_ci, α, H, nx, true, evals, best_res.n0)
+    return MVPResult(
+        Float64(best_N), best_res.final_extinction_prob,
+        best_res.final_extinction_ci, α, H, nx, true, evals, best_res.n0
+    )
 end
 
-function minimum_viable_population(mu::Real, sigma2::Real; max_ext_prob::Real=0.05,
-                                   horizon::Integer=100,
-                                   quasi_extinction_threshold::Real=1.0)
+function minimum_viable_population(
+        mu::Real, sigma2::Real; max_ext_prob::Real = 0.05,
+        horizon::Integer = 100,
+        quasi_extinction_threshold::Real = 1.0
+    )
     μ = Float64(mu)
     isfinite(μ) || throw(PVADomainError(:mu, mu, "drift mu must be finite"))
     σ2 = _check_nonneg(sigma2, :sigma2)
-    α = _check_prob(max_ext_prob, :max_ext_prob; strict_lower=true, strict_upper=true)
+    α = _check_prob(max_ext_prob, :max_ext_prob; strict_lower = true, strict_upper = true)
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     nx = _check_pos(quasi_extinction_threshold, :quasi_extinction_threshold)
@@ -170,8 +198,10 @@ function minimum_viable_population(mu::Real, sigma2::Real; max_ext_prob::Real=0.
     if σ2 == 0.0
         n_star = μ < 0.0 ? nx * exp(-μ * H) : nx
         p_star = quasi_extinction_prob(μ, σ2, n_star, nx, H)
-        return MVPResult(n_star, p_star, (p_star, p_star), α, H, nx, true, 1,
-                         Float64[n_star])
+        return MVPResult(
+            n_star, p_star, (p_star, p_star), α, H, nx, true, 1,
+            Float64[n_star]
+        )
     end
 
     # Bisection on d = ln(N0 / nx) > 0 since G(H | μ, σ2, d) is strictly decreasing in d
@@ -197,28 +227,38 @@ function minimum_viable_population(mu::Real, sigma2::Real; max_ext_prob::Real=0.
         else
             lo = mid
         end
-        if hi - lo <= 1e-12
+        if hi - lo <= 1.0e-12
             break
         end
     end
     n_star = nx * exp(hi)
     p_star = quasi_extinction_prob(μ, σ2, n_star, nx, H)
-    return MVPResult(n_star, p_star, (p_star, p_star), α, H, nx, true, evals,
-                     Float64[n_star])
+    return MVPResult(
+        n_star, p_star, (p_star, p_star), α, H, nx, true, evals,
+        Float64[n_star]
+    )
 end
 
-function minimum_viable_population(fit::DennisPVAFit; max_ext_prob::Real=0.05,
-                                   horizon::Integer=100,
-                                   quasi_extinction_threshold::Real=1.0)
-    return minimum_viable_population(fit.mu, fit.sigma2; max_ext_prob, horizon,
-                                     quasi_extinction_threshold)
+function minimum_viable_population(
+        fit::DennisPVAFit; max_ext_prob::Real = 0.05,
+        horizon::Integer = 100,
+        quasi_extinction_threshold::Real = 1.0
+    )
+    return minimum_viable_population(
+        fit.mu, fit.sigma2; max_ext_prob, horizon,
+        quasi_extinction_threshold
+    )
 end
 
-function minimum_viable_population(fit::StateSpacePVAFit; max_ext_prob::Real=0.05,
-                                   horizon::Integer=100,
-                                   quasi_extinction_threshold::Real=1.0)
-    return minimum_viable_population(fit.mu, fit.sigma2_proc; max_ext_prob, horizon,
-                                     quasi_extinction_threshold)
+function minimum_viable_population(
+        fit::StateSpacePVAFit; max_ext_prob::Real = 0.05,
+        horizon::Integer = 100,
+        quasi_extinction_threshold::Real = 1.0
+    )
+    return minimum_viable_population(
+        fit.mu, fit.sigma2_proc; max_ext_prob, horizon,
+        quasi_extinction_threshold
+    )
 end
 
 # ==============================================================================
@@ -270,17 +310,19 @@ end
 Evaluate IUCN Red List Criterion E (v3.1) quantitative extinction-risk category (`:CR`,
 `:EN`, `:VU`, or `:LC`) for a species with generation length `generation_length` (years).
 """
-function iucn_criterion_e(prob_cr::Real, prob_en::Real, prob_vu::Real;
-                          generation_length::Real=1.0)
+function iucn_criterion_e(
+        prob_cr::Real, prob_en::Real, prob_vu::Real;
+        generation_length::Real = 1.0
+    )
     g, t_cr, t_en, t_vu = _iucn_e_horizons(generation_length)
     p_cr = _check_prob(prob_cr, :prob_cr)
     p_en = _check_prob(prob_en, :prob_en)
     p_vu = _check_prob(prob_vu, :prob_vu)
-    cat = if p_cr >= 0.50
+    cat = if p_cr >= 0.5
         :CR
-    elseif p_en >= 0.20
+    elseif p_en >= 0.2
         :EN
-    elseif p_vu >= 0.10
+    elseif p_vu >= 0.1
         :VU
     else
         :LC
@@ -289,61 +331,73 @@ function iucn_criterion_e(prob_cr::Real, prob_en::Real, prob_vu::Real;
     return IUCNCriterionEResult(cat, g, t_cr, t_en, t_vu, p_cr, p_en, p_vu, crit)
 end
 
-function iucn_criterion_e(pva::PVAResult; generation_length::Real=1.0)
+function iucn_criterion_e(pva::PVAResult; generation_length::Real = 1.0)
     g, t_cr, t_en, t_vu = _iucn_e_horizons(generation_length)
     idx_cr = ceil(Int, t_cr) + 1
     idx_en = ceil(Int, t_en) + 1
     idx_vu = ceil(Int, t_vu) + 1
     n_t = length(pva.extinction_prob)
-    if idx_cr <= n_t && pva.extinction_prob[idx_cr] >= 0.50
+    if idx_cr <= n_t && pva.extinction_prob[idx_cr] >= 0.5
         p_cr = pva.extinction_prob[idx_cr]
         p_en = idx_en <= n_t ? pva.extinction_prob[idx_en] : NaN
         p_vu = idx_vu <= n_t ? pva.extinction_prob[idx_vu] : NaN
         return IUCNCriterionEResult(:CR, g, t_cr, t_en, t_vu, p_cr, p_en, p_vu, "E")
     end
-    if idx_en <= n_t && pva.extinction_prob[idx_en] >= 0.20
+    if idx_en <= n_t && pva.extinction_prob[idx_en] >= 0.2
         p_cr = pva.extinction_prob[idx_cr]
         p_en = pva.extinction_prob[idx_en]
         p_vu = idx_vu <= n_t ? pva.extinction_prob[idx_vu] : NaN
         return IUCNCriterionEResult(:EN, g, t_cr, t_en, t_vu, p_cr, p_en, p_vu, "E")
     end
     n_t >= idx_vu ||
-        throw(PVADomainError(:horizon, pva.horizon,
-                             "PVAResult horizon must be >= 100 years to evaluate IUCN Criterion E (VU requires 100-year horizon)"))
-    return iucn_criterion_e(pva.extinction_prob[idx_cr], pva.extinction_prob[idx_en],
-                            pva.extinction_prob[idx_vu]; generation_length=g)
+        throw(
+        PVADomainError(
+            :horizon, pva.horizon,
+            "PVAResult horizon must be >= 100 years to evaluate IUCN Criterion E (VU requires 100-year horizon)"
+        )
+    )
+    return iucn_criterion_e(
+        pva.extinction_prob[idx_cr], pva.extinction_prob[idx_en],
+        pva.extinction_prob[idx_vu]; generation_length = g
+    )
 end
 
-function iucn_criterion_e(cdf::QuasiExtinctionCDF; generation_length::Real=1.0)
+function iucn_criterion_e(cdf::QuasiExtinctionCDF; generation_length::Real = 1.0)
     g, t_cr, t_en, t_vu = _iucn_e_horizons(generation_length)
     p_cr = quasi_extinction_prob(cdf.mu, cdf.sigma2, cdf.n0, cdf.nx, t_cr)
     p_en = quasi_extinction_prob(cdf.mu, cdf.sigma2, cdf.n0, cdf.nx, t_en)
     p_vu = quasi_extinction_prob(cdf.mu, cdf.sigma2, cdf.n0, cdf.nx, t_vu)
-    return iucn_criterion_e(p_cr, p_en, p_vu; generation_length=g)
+    return iucn_criterion_e(p_cr, p_en, p_vu; generation_length = g)
 end
 
-function iucn_criterion_e(fit::DennisPVAFit; generation_length::Real=1.0,
-                          n0::Real=fit.counts[end], nx::Real=1.0)
+function iucn_criterion_e(
+        fit::DennisPVAFit; generation_length::Real = 1.0,
+        n0::Real = fit.counts[end], nx::Real = 1.0
+    )
     g, t_cr, t_en, t_vu = _iucn_e_horizons(generation_length)
     p_cr = quasi_extinction_prob(fit.mu, fit.sigma2, n0, nx, t_cr)
     p_en = quasi_extinction_prob(fit.mu, fit.sigma2, n0, nx, t_en)
     p_vu = quasi_extinction_prob(fit.mu, fit.sigma2, n0, nx, t_vu)
-    return iucn_criterion_e(p_cr, p_en, p_vu; generation_length=g)
+    return iucn_criterion_e(p_cr, p_en, p_vu; generation_length = g)
 end
 
-function iucn_criterion_e(fit::StateSpacePVAFit; generation_length::Real=1.0,
-                          n0::Real=fit.smoothed_counts[end], nx::Real=1.0)
+function iucn_criterion_e(
+        fit::StateSpacePVAFit; generation_length::Real = 1.0,
+        n0::Real = fit.smoothed_counts[end], nx::Real = 1.0
+    )
     g, t_cr, t_en, t_vu = _iucn_e_horizons(generation_length)
     p_cr = quasi_extinction_prob(fit.mu, fit.sigma2_proc, n0, nx, t_cr)
     p_en = quasi_extinction_prob(fit.mu, fit.sigma2_proc, n0, nx, t_en)
     p_vu = quasi_extinction_prob(fit.mu, fit.sigma2_proc, n0, nx, t_vu)
-    return iucn_criterion_e(p_cr, p_en, p_vu; generation_length=g)
+    return iucn_criterion_e(p_cr, p_en, p_vu; generation_length = g)
 end
 
-function iucn_criterion_e(model::Union{StochasticPVAModel,EcoEvoPVAModel}; n0,
-                          generation_length::Real=1.0, n_reps::Integer=1000,
-                          quasi_extinction_threshold::Real=1, rng::AbstractRNG=Xoshiro(1))
+function iucn_criterion_e(
+        model::Union{StochasticPVAModel, EcoEvoPVAModel}; n0,
+        generation_length::Real = 1.0, n_reps::Integer = 1000,
+        quasi_extinction_threshold::Real = 1, rng::AbstractRNG = Xoshiro(1)
+    )
     g = _check_pos(generation_length, :generation_length)
-    pva = simulate_pva(model; n0, horizon=100, n_reps, quasi_extinction_threshold, rng)
-    return iucn_criterion_e(pva; generation_length=g)
+    pva = simulate_pva(model; n0, horizon = 100, n_reps, quasi_extinction_threshold, rng)
+    return iucn_criterion_e(pva; generation_length = g)
 end

@@ -1,7 +1,9 @@
 # Shared validation, numerical, and stochastic sampling helpers for PopulationViability.jl.
 
-@inline function _check_prob(x::Real, field::Symbol; strict_lower::Bool=false,
-                             strict_upper::Bool=false, errtype=PVADomainError)
+@inline function _check_prob(
+        x::Real, field::Symbol; strict_lower::Bool = false,
+        strict_upper::Bool = false, errtype = PVADomainError
+    )
     fx = Float64(x)
     lo_ok = strict_lower ? (fx > 0.0) : (fx >= 0.0)
     hi_ok = strict_upper ? (fx < 1.0) : (fx <= 1.0)
@@ -13,15 +15,17 @@
     return fx
 end
 
-@inline function _check_pos(x::Real, field::Symbol; errtype=PVADomainError)
+@inline function _check_pos(x::Real, field::Symbol; errtype = PVADomainError)
     fx = Float64(x)
     (isfinite(fx) && fx > 0.0) ||
         throw(errtype(field, x, "$(field) must be finite and > 0"))
     return fx
 end
 
-@inline function _check_nonneg(x::Real, field::Symbol; allow_inf::Bool=false,
-                               errtype=PVADomainError)
+@inline function _check_nonneg(
+        x::Real, field::Symbol; allow_inf::Bool = false,
+        errtype = PVADomainError
+    )
     fx = Float64(x)
     ok = allow_inf ? (!isnan(fx) && fx >= 0.0) : (isfinite(fx) && fx >= 0.0)
     ok || throw(errtype(field, x, "$(field) must be >= 0"))
@@ -29,11 +33,11 @@ end
 end
 
 @inline function _check_conf(conf::Real)
-    return _check_prob(conf, :conf; strict_lower=true, strict_upper=true)
+    return _check_prob(conf, :conf; strict_lower = true, strict_upper = true)
 end
 
 @inline function _logit(p::Float64)
-    pc = clamp(p, 1e-12, 1.0 - 1e-12)
+    pc = clamp(p, 1.0e-12, 1.0 - 1.0e-12)
     return log(pc / (1.0 - pc))
 end
 
@@ -52,7 +56,7 @@ end
 end
 
 # Exact Clopper-Pearson (1 - alpha) binomial confidence interval for k events in n trials.
-function _clopper_pearson_ci(k::Int, n::Int, conf::Float64=0.95)
+function _clopper_pearson_ci(k::Int, n::Int, conf::Float64 = 0.95)
     n >= 1 || throw(PVADomainError(:n_reps, n, "number of trials must be >= 1"))
     (0 <= k <= n) || throw(PVADomainError(:k, k, "event count must lie in 0:$n"))
     α = 1.0 - conf
@@ -94,11 +98,19 @@ end
 function _validate_stage_matrices(U::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Real})
     n = size(U, 1)
     (n >= 1 && size(U, 2) == n) ||
-        throw(PVADomainError(:U, size(U),
-                             "survival/transition matrix U must be non-empty square"))
+        throw(
+        PVADomainError(
+            :U, size(U),
+            "survival/transition matrix U must be non-empty square"
+        )
+    )
     size(F) == (n, n) ||
-        throw(PVADomainError(:F, size(F),
-                             "fecundity matrix F must match U dimensions $(size(U))"))
+        throw(
+        PVADomainError(
+            :F, size(F),
+            "fecundity matrix F must match U dimensions $(size(U))"
+        )
+    )
     Um = Matrix{Float64}(U)
     Fm = Matrix{Float64}(F)
     all(x -> isfinite(x) && x >= 0.0, Um) ||
@@ -110,9 +122,13 @@ function _validate_stage_matrices(U::AbstractMatrix{<:Real}, F::AbstractMatrix{<
         for i in 1:n
             col_sum += Um[i, j]
         end
-        col_sum <= 1.0 + 1e-10 ||
-            throw(PVADomainError(:U, col_sum,
-                                 "column $j of U sums to $(col_sum) > 1; survival transitions cannot exceed 1"))
+        col_sum <= 1.0 + 1.0e-10 ||
+            throw(
+            PVADomainError(
+                :U, col_sum,
+                "column $j of U sums to $(col_sum) > 1; survival transitions cannot exceed 1"
+            )
+        )
         if col_sum > 1.0
             for i in 1:n
                 Um[i, j] /= col_sum
@@ -128,16 +144,28 @@ function _normalize_stage_vector(n0, n_stages::Int, stable_dist::Vector{Float64}
         return n_stages == 1 ? Float64[val] : val .* stable_dist
     elseif n0 isa AbstractVector{<:Real}
         length(n0) == n_stages ||
-            throw(PVADomainError(:n0, length(n0),
-                                 "initial stage vector length $(length(n0)) must equal n_stages = $n_stages"))
+            throw(
+            PVADomainError(
+                :n0, length(n0),
+                "initial stage vector length $(length(n0)) must equal n_stages = $n_stages"
+            )
+        )
         v = collect(Float64, n0)
         all(x -> isfinite(x) && x >= 0.0, v) ||
-            throw(PVADomainError(:n0, n0,
-                                 "all initial stage abundances must be finite and >= 0"))
+            throw(
+            PVADomainError(
+                :n0, n0,
+                "all initial stage abundances must be finite and >= 0"
+            )
+        )
         return v
     else
-        throw(PVADomainError(:n0, n0,
-                             "n0 must be a nonnegative Real or AbstractVector{<:Real}"))
+        throw(
+            PVADomainError(
+                :n0, n0,
+                "n0 must be a nonnegative Real or AbstractVector{<:Real}"
+            )
+        )
     end
 end
 
@@ -150,12 +178,12 @@ function _normalize_integer_stages(n0_vec::Vector{Float64})
     rem_count = tot - sum(raw)
     if rem_count > 0
         fracs = n0_vec .- raw
-        ord = sortperm(fracs; rev=true)
+        ord = sortperm(fracs; rev = true)
         for k in 1:min(rem_count, n_stages)
             raw[ord[k]] += 1
         end
     elseif rem_count < 0
-        ord = sortperm(raw; rev=true)
+        ord = sortperm(raw; rev = true)
         k = 1
         while rem_count < 0 && k <= n_stages
             if raw[ord[k]] > 0
@@ -170,7 +198,7 @@ end
 
 @inline function _safe_poisson(rng::AbstractRNG, λ::Float64)
     λ <= 0.0 && return 0
-    if λ > 1e8
+    if λ > 1.0e8
         return max(0, round(Int, λ + sqrt(λ) * randn(rng)))
     end
     return rand(rng, Poisson(λ))
@@ -185,8 +213,10 @@ end
 # In-place draw of stage-transition counts from n individuals in column j of survival
 # matrix U_t using exact sequential Binomial decomposition (equivalent to Multinomial with
 # death category 1 - sum(U_t[:, j]), zero heap allocations).
-function _add_multinomial_transitions!(dest::Vector{Int}, rng::AbstractRNG, n::Int,
-                                       U_t::Matrix{Float64}, j::Int)
+function _add_multinomial_transitions!(
+        dest::Vector{Int}, rng::AbstractRNG, n::Int,
+        U_t::Matrix{Float64}, j::Int
+    )
     n <= 0 && return nothing
     n_stages = size(U_t, 1)
     rem_n = n
@@ -200,7 +230,7 @@ function _add_multinomial_transitions!(dest::Vector{Int}, rng::AbstractRNG, n::I
         dest[i] += drawn
         rem_n -= drawn
         rem_p = max(0.0, rem_p - pij)
-        rem_p <= 1e-15 && break
+        rem_p <= 1.0e-15 && break
     end
     return nothing
 end
@@ -212,8 +242,12 @@ function _build_env_cholesky(n_stages::Int, env_corr)
     elseif env_corr isa Real
         ρ = Float64(env_corr)
         (isfinite(ρ) && -1.0 <= ρ <= 1.0) ||
-            throw(PVADomainError(:env_corr, env_corr,
-                                 "scalar env_corr must lie in [-1, 1]"))
+            throw(
+            PVADomainError(
+                :env_corr, env_corr,
+                "scalar env_corr must lie in [-1, 1]"
+            )
+        )
         R = Matrix{Float64}(I, dim, dim)
         # Apply correlation between survival and fecundity blocks (and within each pair)
         for j in 1:n_stages
@@ -223,37 +257,53 @@ function _build_env_cholesky(n_stages::Int, env_corr)
         return _safe_cholesky_lower(R, :env_corr)
     elseif env_corr isa AbstractMatrix{<:Real}
         size(env_corr) == (dim, dim) ||
-            throw(PVADomainError(:env_corr, size(env_corr),
-                                 "matrix env_corr must be $(dim)×$(dim) (survival stages then fecundity stages)"))
+            throw(
+            PVADomainError(
+                :env_corr, size(env_corr),
+                "matrix env_corr must be $(dim)×$(dim) (survival stages then fecundity stages)"
+            )
+        )
         R = Matrix{Float64}(env_corr)
         all(isfinite, R) ||
             throw(PVADomainError(:env_corr, env_corr, "env_corr entries must be finite"))
-        maximum(abs.(R .- R')) <= 1e-10 ||
+        maximum(abs.(R .- R')) <= 1.0e-10 ||
             throw(PVADomainError(:env_corr, env_corr, "env_corr must be symmetric"))
         for i in 1:dim
-            abs(R[i, i] - 1.0) <= 1e-8 ||
-                throw(PVADomainError(:env_corr, R[i, i],
-                                     "diagonal of correlation matrix env_corr must equal 1"))
+            abs(R[i, i] - 1.0) <= 1.0e-8 ||
+                throw(
+                PVADomainError(
+                    :env_corr, R[i, i],
+                    "diagonal of correlation matrix env_corr must equal 1"
+                )
+            )
         end
         return _safe_cholesky_lower(Symmetric(0.5 .* (R .+ R')), :env_corr)
     else
-        throw(PVADomainError(:env_corr, env_corr,
-                             "env_corr must be nothing, a scalar correlation in [-1, 1], or a (2S)×(2S) correlation matrix"))
+        throw(
+            PVADomainError(
+                :env_corr, env_corr,
+                "env_corr must be nothing, a scalar correlation in [-1, 1], or a (2S)×(2S) correlation matrix"
+            )
+        )
     end
 end
 
 function _safe_cholesky_lower(R, field::Symbol)
     S = Symmetric(Matrix{Float64}(R))
-    F = cholesky(S; check=false)
+    F = cholesky(S; check = false)
     if issuccess(F)
         return Matrix{Float64}(F.L)
     end
     # Allow boundary positive semidefinite correlation matrices (e.g. ρ = ±1) via eigen
     ev = eigen(S)
     min_val = minimum(ev.values)
-    min_val >= -1e-10 ||
-        throw(PVADomainError(field, min_val,
-                             "correlation matrix must be positive semidefinite (min eigenvalue = $(min_val))"))
+    min_val >= -1.0e-10 ||
+        throw(
+        PVADomainError(
+            field, min_val,
+            "correlation matrix must be positive semidefinite (min eigenvalue = $(min_val))"
+        )
+    )
     clamped = max.(ev.values, 0.0)
     return ev.vectors * Diagonal(sqrt.(clamped))
 end
@@ -263,7 +313,7 @@ end
 function _calibrate_fecundity_multiplier(U::Matrix{Float64}, F::Matrix{Float64})
     λ0 = _spectral_radius(U .+ F)
     λ_surv = _spectral_radius(U)
-    (λ0 > 1.0 + 1e-12 && λ_surv < 1.0 - 1e-12) || return nothing
+    (λ0 > 1.0 + 1.0e-12 && λ_surv < 1.0 - 1.0e-12) || return nothing
     lo = 0.0
     hi = 1.0
     for _ in 1:64
@@ -283,15 +333,27 @@ function _expand_stage_sd(val, n_stages::Int, field::Symbol)
         return fill(v, n_stages)
     elseif val isa AbstractVector{<:Real}
         length(val) == n_stages ||
-            throw(PVADomainError(field, length(val),
-                                 "$(field) vector length must equal n_stages = $n_stages"))
+            throw(
+            PVADomainError(
+                field, length(val),
+                "$(field) vector length must equal n_stages = $n_stages"
+            )
+        )
         out = collect(Float64, val)
         all(x -> isfinite(x) && x >= 0.0, out) ||
-            throw(PVADomainError(field, val,
-                                 "all $(field) entries must be finite and >= 0"))
+            throw(
+            PVADomainError(
+                field, val,
+                "all $(field) entries must be finite and >= 0"
+            )
+        )
         return out
     else
-        throw(PVADomainError(field, val,
-                             "$(field) must be a nonnegative Real or Vector{<:Real}"))
+        throw(
+            PVADomainError(
+                field, val,
+                "$(field) must be a nonnegative Real or Vector{<:Real}"
+            )
+        )
     end
 end

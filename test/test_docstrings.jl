@@ -1,7 +1,7 @@
 # Every owned exported symbol has a docstring, zero Catlab/GATlab/ACSets anywhere,
 # zero reserved ecosystem names (including :ConvergenceError), and zero Core.Box variables.
 
-function owned_undocumented(M; allow=Symbol[])
+function owned_undocumented(M; allow = Symbol[])
     return filter(n -> Base.which(M, n) === M && n ∉ allow, Base.Docs.undocumented_names(M))
 end
 
@@ -10,16 +10,20 @@ end
     @test length(names(PopulationViability)) >= 45
 
     # ADR 0009 reserved ecosystem names and ConvergenceError must never be defined/exported
-    for reserved in (:regret, :regrets, :compose, :otimes, :id, :mcopy, :delete, :braid,
-                     :dom, :codom, :ConvergenceError)
+    for reserved in (
+            :regret, :regrets, :compose, :otimes, :id, :mcopy, :delete, :braid,
+            :dom, :codom, :ConvergenceError,
+        )
         @test reserved ∉ names(PopulationViability)
         @test !isdefined(PopulationViability, reserved)
     end
 
     # Strictly Catlab-free across Project.toml, docs/Project.toml, vignettes/Project.toml
     root = normpath(joinpath(@__DIR__, ".."))
-    for rel in ("Project.toml", joinpath("docs", "Project.toml"),
-                joinpath("vignettes", "Project.toml"))
+    for rel in (
+            "Project.toml", joinpath("docs", "Project.toml"),
+            joinpath("vignettes", "Project.toml"),
+        )
         path = joinpath(root, rel)
         isfile(path) || continue
         txt = read(path, String)
@@ -30,16 +34,18 @@ end
 
     # Zero Core.Box closures across all methods owned by PopulationViability and extensions
     mods = Module[PopulationViability]
-    for ext_sym in (:PopulationViabilityMPMExt, :PopulationViabilityDecisionAnalysisExt,
-                    :PopulationViabilityResilienceCoreExt,
-                    :PopulationViabilityMonitoringExt)
+    for ext_sym in (
+            :PopulationViabilityMPMExt, :PopulationViabilityDecisionAnalysisExt,
+            :PopulationViabilityResilienceCoreExt,
+            :PopulationViabilityMonitoringExt,
+        )
         ext = Base.get_extension(PopulationViability, ext_sym)
         ext === nothing || push!(mods, ext)
     end
 
     boxed = String[]
     for M in mods
-        for name in names(M; all=true)
+        for name in names(M; all = true)
             isdefined(M, name) || continue
             f = getfield(M, name)
             f isa Function || continue
@@ -55,9 +61,13 @@ end
                     target = statement.args[1]
                     target isa Core.SlotNumber || continue
                     occursin("Core.Box", string(statement.args[2])) || continue
-                    push!(boxed,
-                          string(M, ".", method.name, " (", basename(string(method.file)),
-                                 ":", method.line, "): ", code.slotnames[target.id]))
+                    push!(
+                        boxed,
+                        string(
+                            M, ".", method.name, " (", basename(string(method.file)),
+                            ":", method.line, "): ", code.slotnames[target.id]
+                        )
+                    )
                 end
             end
         end

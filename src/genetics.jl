@@ -61,39 +61,57 @@ function effective_population_size(sizes::AbstractVector{<:Real})
         throw(GeneticsDomainError(:sizes, sizes, "sizes vector must be non-empty"))
     inv_sum = 0.0
     for s in sizes
-        fs = _check_pos(s, :sizes; errtype=GeneticsDomainError)
+        fs = _check_pos(s, :sizes; errtype = GeneticsDomainError)
         inv_sum += 1.0 / fs
     end
     return length(sizes) / inv_sum
 end
 
-function effective_population_size(; n_males=nothing, n_females=nothing, n=nothing,
-                                   mean_k=nothing, var_k=nothing)
+function effective_population_size(;
+        n_males = nothing, n_females = nothing, n = nothing,
+        mean_k = nothing, var_k = nothing
+    )
     has_sex = (n_males !== nothing) || (n_females !== nothing)
     has_var = (n !== nothing) || (mean_k !== nothing) || (var_k !== nothing)
     if has_sex && !has_var
         (n_males !== nothing && n_females !== nothing) ||
-            throw(GeneticsDomainError(:n_males, (n_males, n_females),
-                                      "both n_males and n_females must be supplied"))
+            throw(
+            GeneticsDomainError(
+                :n_males, (n_males, n_females),
+                "both n_males and n_females must be supplied"
+            )
+        )
         return effective_population_size(:sex_ratio, n_males, n_females)
     elseif has_var && !has_sex
         (n !== nothing && mean_k !== nothing && var_k !== nothing) ||
-            throw(GeneticsDomainError(:mean_k, (n, mean_k, var_k),
-                                      "n, mean_k, and var_k must all be supplied"))
+            throw(
+            GeneticsDomainError(
+                :mean_k, (n, mean_k, var_k),
+                "n, mean_k, and var_k must all be supplied"
+            )
+        )
         return effective_population_size(:reproductive_variance, n, mean_k, var_k)
     else
-        throw(GeneticsDomainError(:mode, nothing,
-                                  "provide either (n_males, n_females), (n, mean_k, var_k), or a positional sizes vector"))
+        throw(
+            GeneticsDomainError(
+                :mode, nothing,
+                "provide either (n_males, n_females), (n, mean_k, var_k), or a positional sizes vector"
+            )
+        )
     end
 end
 
 function effective_population_size(mode::Symbol, args...)
     if mode === :sex_ratio
         length(args) == 2 ||
-            throw(GeneticsDomainError(:args, args,
-                                      ":sex_ratio requires (n_males, n_females)"))
-        nm = _check_nonneg(args[1], :n_males; errtype=GeneticsDomainError)
-        nf = _check_nonneg(args[2], :n_females; errtype=GeneticsDomainError)
+            throw(
+            GeneticsDomainError(
+                :args, args,
+                ":sex_ratio requires (n_males, n_females)"
+            )
+        )
+        nm = _check_nonneg(args[1], :n_males; errtype = GeneticsDomainError)
+        nf = _check_nonneg(args[2], :n_females; errtype = GeneticsDomainError)
         (nm == 0.0 || nf == 0.0) && return 0.0
         return (4.0 * nm * nf) / (nm + nf)
     elseif mode === :fluctuating
@@ -102,20 +120,32 @@ function effective_population_size(mode::Symbol, args...)
         return effective_population_size(args[1])
     elseif mode === :reproductive_variance
         length(args) == 3 ||
-            throw(GeneticsDomainError(:args, args,
-                                      ":reproductive_variance requires (n, mean_k, var_k)"))
-        N = _check_pos(args[1], :n; errtype=GeneticsDomainError)
-        kbar = _check_pos(args[2], :mean_k; errtype=GeneticsDomainError)
-        vk = _check_nonneg(args[3], :var_k; errtype=GeneticsDomainError)
+            throw(
+            GeneticsDomainError(
+                :args, args,
+                ":reproductive_variance requires (n, mean_k, var_k)"
+            )
+        )
+        N = _check_pos(args[1], :n; errtype = GeneticsDomainError)
+        kbar = _check_pos(args[2], :mean_k; errtype = GeneticsDomainError)
+        vk = _check_nonneg(args[3], :var_k; errtype = GeneticsDomainError)
         num = N * kbar - 1.0
         den = kbar - 1.0 + vk / kbar
         (num > 0.0 && den > 0.0) ||
-            throw(GeneticsDomainError(:var_k, (N, kbar, vk),
-                                      "Crow–Kimura N_e requires N*mean_k > 1 and mean_k - 1 + var_k/mean_k > 0"))
+            throw(
+            GeneticsDomainError(
+                :var_k, (N, kbar, vk),
+                "Crow–Kimura N_e requires N*mean_k > 1 and mean_k - 1 + var_k/mean_k > 0"
+            )
+        )
         return num / den
     else
-        throw(GeneticsDomainError(:mode, mode,
-                                  "mode must be :sex_ratio, :fluctuating, or :reproductive_variance"))
+        throw(
+            GeneticsDomainError(
+                :mode, mode,
+                "mode must be :sex_ratio, :fluctuating, or :reproductive_variance"
+            )
+        )
     end
 end
 
@@ -126,8 +156,8 @@ Compute the effective-to-census population size ratio ``N_e / N_c`` (empirically
 ``\\approx 0.10\\text{–}0.14`` across wild vertebrate populations; Frankham 1995).
 """
 function ne_nc_ratio(ne::Real, nc::Real)
-    ne_f = _check_nonneg(ne, :ne; errtype=GeneticsDomainError)
-    nc_f = _check_pos(nc, :nc; errtype=GeneticsDomainError)
+    ne_f = _check_nonneg(ne, :ne; errtype = GeneticsDomainError)
+    nc_f = _check_pos(nc, :nc; errtype = GeneticsDomainError)
     return ne_f / nc_f
 end
 
@@ -170,17 +200,21 @@ F_{t+1} = F_t + \\frac{1 - F_t}{2 N_{e,t}}
 Requires ``N_{e,t} > 0.5`` at every generation so the contraction factor
 ``1 - 1/(2 N_{e,t})`` lies strictly in ``(0, 1)``.
 """
-function inbreeding_trajectory(ne_series::AbstractVector{<:Real}; F0::Real=0.0)
+function inbreeding_trajectory(ne_series::AbstractVector{<:Real}; F0::Real = 0.0)
     isempty(ne_series) &&
         throw(GeneticsDomainError(:ne_series, ne_series, "ne_series must be non-empty"))
-    f0 = _check_prob(F0, :F0; strict_upper=true, errtype=GeneticsDomainError)
+    f0 = _check_prob(F0, :F0; strict_upper = true, errtype = GeneticsDomainError)
     T = length(ne_series)
     nes = Vector{Float64}(undef, T)
     @inbounds for t in 1:T
         v = Float64(ne_series[t])
         (isfinite(v) && v > 0.5) ||
-            throw(GeneticsDomainError(:ne_series, ne_series[t],
-                                      "every Ne in ne_series must be finite and > 0.5"))
+            throw(
+            GeneticsDomainError(
+                :ne_series, ne_series[t],
+                "every Ne in ne_series must be finite and > 0.5"
+            )
+        )
         nes[t] = v
     end
     F = Vector{Float64}(undef, T + 1)
@@ -194,7 +228,7 @@ function inbreeding_trajectory(ne_series::AbstractVector{<:Real}; F0::Real=0.0)
     return InbreedingTrajectory(collect(0:T), F, H, nes, effective_population_size(nes))
 end
 
-function inbreeding_trajectory(ne::Real, generations::Integer; F0::Real=0.0)
+function inbreeding_trajectory(ne::Real, generations::Integer; F0::Real = 0.0)
     G = Int(generations)
     G >= 1 ||
         throw(GeneticsDomainError(:generations, generations, "generations must be >= 1"))
@@ -216,7 +250,7 @@ For example, `haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE)` returns `
 See also [`from_diploid_lethal_equivalents`](@ref).
 """
 function haploid_lethal_equivalents(two_B::Real)
-    b2 = _check_nonneg(two_B, :two_B; errtype=GeneticsDomainError)
+    b2 = _check_nonneg(two_B, :two_B; errtype = GeneticsDomainError)
     return b2 / 2.0
 end
 
@@ -235,9 +269,9 @@ O'Grady et al. (2006) report *diploid* lethal equivalents ``2B = 6.29``; when ap
 strict Morton–Crow–Muller haploid-gamete parameterization, pass
 `B = haploid_lethal_equivalents(two_B)` (e.g. `3.145`).
 """
-function inbreeding_depression_factor(F::Real, B::Real=LETHAL_EQUIVALENTS_JUVENILE)
-    f = _check_prob(F, :F; errtype=GeneticsDomainError)
-    b = _check_nonneg(B, :B; errtype=GeneticsDomainError)
+function inbreeding_depression_factor(F::Real, B::Real = LETHAL_EQUIVALENTS_JUVENILE)
+    f = _check_prob(F, :F; errtype = GeneticsDomainError)
+    b = _check_nonneg(B, :B; errtype = GeneticsDomainError)
     return exp(-b * f)
 end
 
@@ -276,19 +310,25 @@ w_{\\text{after}} = \\bigl(1 - 2 m (1 - m) \\delta_{\\text{out}}\\bigr)\\exp(-B 
 where ``2 m (1 - m)`` is the Hardy–Weinberg fraction of ``F_1`` resident–migrant hybrids
 experiencing outbreeding penalty ``\\delta_{\\text{out}} \\in [0, 1)``.
 """
-function genetic_rescue_effect(F::Real, m::Real; B::Real=LETHAL_EQUIVALENTS_JUVENILE,
-                               outbreeding_penalty::Real=0.0)
-    f = _check_prob(F, :F; errtype=GeneticsDomainError)
-    mf = _check_prob(m, :m; errtype=GeneticsDomainError)
-    b = _check_nonneg(B, :B; errtype=GeneticsDomainError)
-    δ = _check_prob(outbreeding_penalty, :outbreeding_penalty; strict_upper=true,
-                    errtype=GeneticsDomainError)
+function genetic_rescue_effect(
+        F::Real, m::Real; B::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        outbreeding_penalty::Real = 0.0
+    )
+    f = _check_prob(F, :F; errtype = GeneticsDomainError)
+    mf = _check_prob(m, :m; errtype = GeneticsDomainError)
+    b = _check_nonneg(B, :B; errtype = GeneticsDomainError)
+    δ = _check_prob(
+        outbreeding_penalty, :outbreeding_penalty; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     f_after = (1.0 - mf)^2 * f
     w_before = exp(-b * f)
     hybrid_frac = 2.0 * mf * (1.0 - mf)
     w_after = (1.0 - hybrid_frac * δ) * exp(-b * f_after)
-    return GeneticRescueResult(f, f_after, f - f_after, mf, b, δ, w_before, w_after,
-                               w_after / w_before)
+    return GeneticRescueResult(
+        f, f_after, f - f_after, mf, b, δ, w_before, w_after,
+        w_after / w_before
+    )
 end
 
 # ==============================================================================
@@ -332,43 +372,59 @@ struct EcoEvoPVAModel
     purging_rate::Float64
 end
 
-function EcoEvoPVAModel(demography::StochasticPVAModel;
-                        lethal_equivalents_survival::Real=LETHAL_EQUIVALENTS_JUVENILE,
-                        lethal_equivalents_fecundity::Real=0.0,
-                        ne_nc_ratio::Real=0.2,
-                        generation_length::Real=1.0,
-                        initial_inbreeding::Real=0.0,
-                        affected_survival_stages::Union{Nothing,AbstractVector{<:Integer}}=nothing,
-                        purging_rate::Real=0.0)
-    Bs = _check_nonneg(lethal_equivalents_survival, :lethal_equivalents_survival;
-                       errtype=GeneticsDomainError)
-    Bf = _check_nonneg(lethal_equivalents_fecundity, :lethal_equivalents_fecundity;
-                       errtype=GeneticsDomainError)
-    r_ne = _check_prob(ne_nc_ratio, :ne_nc_ratio; strict_lower=true,
-                       errtype=GeneticsDomainError)
-    G = _check_pos(generation_length, :generation_length; errtype=GeneticsDomainError)
-    F0 = _check_prob(initial_inbreeding, :initial_inbreeding; strict_upper=true,
-                     errtype=GeneticsDomainError)
+function EcoEvoPVAModel(
+        demography::StochasticPVAModel;
+        lethal_equivalents_survival::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        lethal_equivalents_fecundity::Real = 0.0,
+        ne_nc_ratio::Real = 0.2,
+        generation_length::Real = 1.0,
+        initial_inbreeding::Real = 0.0,
+        affected_survival_stages::Union{Nothing, AbstractVector{<:Integer}} = nothing,
+        purging_rate::Real = 0.0
+    )
+    Bs = _check_nonneg(
+        lethal_equivalents_survival, :lethal_equivalents_survival;
+        errtype = GeneticsDomainError
+    )
+    Bf = _check_nonneg(
+        lethal_equivalents_fecundity, :lethal_equivalents_fecundity;
+        errtype = GeneticsDomainError
+    )
+    r_ne = _check_prob(
+        ne_nc_ratio, :ne_nc_ratio; strict_lower = true,
+        errtype = GeneticsDomainError
+    )
+    G = _check_pos(generation_length, :generation_length; errtype = GeneticsDomainError)
+    F0 = _check_prob(
+        initial_inbreeding, :initial_inbreeding; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     S = size(demography.U, 1)
     stages = if affected_survival_stages === nothing
         collect(1:S)
     else
         st = sort(unique(Int[Int(s) for s in affected_survival_stages]))
         all(s -> 1 <= s <= S, st) ||
-            throw(GeneticsDomainError(:affected_survival_stages, affected_survival_stages,
-                                      "stage indices must lie in 1:$S"))
+            throw(
+            GeneticsDomainError(
+                :affected_survival_stages, affected_survival_stages,
+                "stage indices must lie in 1:$S"
+            )
+        )
         st
     end
-    purge = _check_nonneg(purging_rate, :purging_rate; errtype=GeneticsDomainError)
+    purge = _check_nonneg(purging_rate, :purging_rate; errtype = GeneticsDomainError)
     return EcoEvoPVAModel(demography, Bs, Bf, r_ne, G, F0, stages, purge)
 end
 
-function _simulate_ecoevo_core(eco::EcoEvoPVAModel; n0, horizon::Int, n_reps::Int,
-                               nx::Float64, conf::Float64, q_probs::Vector{Float64},
-                               store_trajectories::Bool, base_seed::UInt64,
-                               migrant_schedule::Dict{Int,Float64}=Dict{Int,Float64}(),
-                               migrant_stage::Int=size(eco.demography.U, 1),
-                               outbreeding_penalty::Float64=0.0)
+function _simulate_ecoevo_core(
+        eco::EcoEvoPVAModel; n0, horizon::Int, n_reps::Int,
+        nx::Float64, conf::Float64, q_probs::Vector{Float64},
+        store_trajectories::Bool, base_seed::UInt64,
+        migrant_schedule::Dict{Int, Float64} = Dict{Int, Float64}(),
+        migrant_stage::Int = size(eco.demography.U, 1),
+        outbreeding_penalty::Float64 = 0.0
+    )
     m = eco.demography
     S = size(m.U, 1)
     n0_vec = _normalize_stage_vector(n0, S, m.stable_dist)
@@ -458,9 +514,11 @@ function _simulate_ecoevo_core(eco::EcoEvoPVAModel; n0, horizon::Int, n_reps::In
                 surv_mult[j] = affected_mask[j] ? w_surv : 1.0
             end
 
-            new_tot = _step_mechanistic!(n_next, n_next_int, U_buf, F_buf, z_env, eps_buf,
-                                         m, n_curr, n_curr_int, env_rng, demo_rng,
-                                         surv_mult, w_fec)
+            new_tot = _step_mechanistic!(
+                n_next, n_next_int, U_buf, F_buf, z_env, eps_buf,
+                m, n_curr, n_curr_int, env_rng, demo_rng,
+                surv_mult, w_fec
+            )
             tot_mat[rep, t + 1] = new_tot
             if prev_tot > 0.0 && new_tot > 0.0
                 log_r_sum += log(new_tot / prev_tot)
@@ -504,14 +562,18 @@ function _simulate_ecoevo_core(eco::EcoEvoPVAModel; n0, horizon::Int, n_reps::In
             mean_F[i] = i > 1 ? mean_F[i - 1] : eco.initial_inbreeding
         end
     end
-    return _summarize_pva_runs(tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx,
-                               conf, q_probs, store_trajectories, mean_F)
+    return _summarize_pva_runs(
+        tot_mat, hit_times, r_rep_means, n_valid_r, n0_start, nx,
+        conf, q_probs, store_trajectories, mean_F
+    )
 end
 
-function simulate_pva(eco::EcoEvoPVAModel; n0, horizon::Integer=50, n_reps::Integer=1000,
-                      quasi_extinction_threshold::Real=1, conf::Real=0.95,
-                      quantile_probs::AbstractVector{<:Real}=[0.05, 0.25, 0.5, 0.75, 0.95],
-                      store_trajectories::Bool=false, rng::AbstractRNG=Xoshiro(1))
+function simulate_pva(
+        eco::EcoEvoPVAModel; n0, horizon::Integer = 50, n_reps::Integer = 1000,
+        quasi_extinction_threshold::Real = 1, conf::Real = 0.95,
+        quantile_probs::AbstractVector{<:Real} = [0.05, 0.25, 0.5, 0.75, 0.95],
+        store_trajectories::Bool = false, rng::AbstractRNG = Xoshiro(1)
+    )
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     R = Int(n_reps)
@@ -520,30 +582,40 @@ function simulate_pva(eco::EcoEvoPVAModel; n0, horizon::Integer=50, n_reps::Inte
     c = _check_conf(conf)
     q_probs = Float64[_check_prob(q, :quantile_probs) for q in quantile_probs]
     base_seed = rand(rng, UInt64)
-    return _simulate_ecoevo_core(eco; n0, horizon=H, n_reps=R, nx, conf=c, q_probs,
-                                 store_trajectories, base_seed)
+    return _simulate_ecoevo_core(
+        eco; n0, horizon = H, n_reps = R, nx, conf = c, q_probs,
+        store_trajectories, base_seed
+    )
 end
 
-function _rebuild_ecoevo_model(eco::EcoEvoPVAModel; demography=eco.demography,
-                               lethal_equivalents_survival=eco.lethal_equivalents_survival,
-                               lethal_equivalents_fecundity=eco.lethal_equivalents_fecundity,
-                               ne_nc_ratio=eco.ne_nc_ratio)
-    return EcoEvoPVAModel(demography; lethal_equivalents_survival,
-                          lethal_equivalents_fecundity, ne_nc_ratio,
-                          generation_length=eco.generation_length,
-                          initial_inbreeding=eco.initial_inbreeding,
-                          affected_survival_stages=eco.affected_survival_stages,
-                          purging_rate=eco.purging_rate)
+function _rebuild_ecoevo_model(
+        eco::EcoEvoPVAModel; demography = eco.demography,
+        lethal_equivalents_survival = eco.lethal_equivalents_survival,
+        lethal_equivalents_fecundity = eco.lethal_equivalents_fecundity,
+        ne_nc_ratio = eco.ne_nc_ratio
+    )
+    return EcoEvoPVAModel(
+        demography; lethal_equivalents_survival,
+        lethal_equivalents_fecundity, ne_nc_ratio,
+        generation_length = eco.generation_length,
+        initial_inbreeding = eco.initial_inbreeding,
+        affected_survival_stages = eco.affected_survival_stages,
+        purging_rate = eco.purging_rate
+    )
 end
 
-function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
-                        n_reps::Integer=1000, quasi_extinction_threshold::Real=1,
-                        delta::Real=0.05, rng::AbstractRNG=Xoshiro(1))
-    δ = _check_prob(delta, :delta; strict_lower=true, strict_upper=true)
+function pva_elasticity(
+        eco::EcoEvoPVAModel; n0, horizon::Integer = 50,
+        n_reps::Integer = 1000, quasi_extinction_threshold::Real = 1,
+        delta::Real = 0.05, rng::AbstractRNG = Xoshiro(1)
+    )
+    δ = _check_prob(delta, :delta; strict_lower = true, strict_upper = true)
     seed = rand(rng, UInt64)
-    runner = _PVACRNRunner{EcoEvoPVAModel,typeof(n0)}(n0, Int(horizon), Int(n_reps),
-                                                      Float64(quasi_extinction_threshold),
-                                                      seed)
+    runner = _PVACRNRunner{EcoEvoPVAModel, typeof(n0)}(
+        n0, Int(horizon), Int(n_reps),
+        Float64(quasi_extinction_threshold),
+        seed
+    )
     base_res = runner(eco)
     m = eco.demography
 
@@ -557,17 +629,23 @@ function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
 
     s0 = mean(m.base_stage_survival)
     if s0 > 0.0
-        lo_d = _rebuild_stochastic_model(m; U=_scale_U_clamped(m.U, 1.0 - δ))
-        hi_d = _rebuild_stochastic_model(m; U=_scale_U_clamped(m.U, 1.0 + δ))
+        lo_d = _rebuild_stochastic_model(m; U = _scale_U_clamped(m.U, 1.0 - δ))
+        hi_d = _rebuild_stochastic_model(m; U = _scale_U_clamped(m.U, 1.0 + δ))
         lo_s = mean(lo_d.base_stage_survival)
         hi_s = mean(hi_d.base_stage_survival)
         if hi_s > lo_s
-            ds, de, rs, re, ts = _crn_central_diff(runner, s0,
-                                                   _rebuild_ecoevo_model(eco;
-                                                                         demography=lo_d),
-                                                   _rebuild_ecoevo_model(eco;
-                                                                         demography=hi_d),
-                                                   lo_s, hi_s, base_res)
+            ds, de, rs, re, ts = _crn_central_diff(
+                runner, s0,
+                _rebuild_ecoevo_model(
+                    eco;
+                    demography = lo_d
+                ),
+                _rebuild_ecoevo_model(
+                    eco;
+                    demography = hi_d
+                ),
+                lo_s, hi_s, base_res
+            )
             push!(params, :survival)
             push!(base_vals, s0)
             push!(ext_sens, ds)
@@ -578,14 +656,16 @@ function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
         end
     end
 
-    f0 = mean(sum(m.F; dims=1))
+    f0 = mean(sum(m.F; dims = 1))
     if f0 > 0.0
-        lo_d = _rebuild_stochastic_model(m; F=m.F .* (1.0 - δ))
-        hi_d = _rebuild_stochastic_model(m; F=m.F .* (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, f0,
-                                               _rebuild_ecoevo_model(eco; demography=lo_d),
-                                               _rebuild_ecoevo_model(eco; demography=hi_d),
-                                               f0 * (1.0 - δ), f0 * (1.0 + δ), base_res)
+        lo_d = _rebuild_stochastic_model(m; F = m.F .* (1.0 - δ))
+        hi_d = _rebuild_stochastic_model(m; F = m.F .* (1.0 + δ))
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, f0,
+            _rebuild_ecoevo_model(eco; demography = lo_d),
+            _rebuild_ecoevo_model(eco; demography = hi_d),
+            f0 * (1.0 - δ), f0 * (1.0 + δ), base_res
+        )
         push!(params, :fecundity)
         push!(base_vals, f0)
         push!(ext_sens, ds)
@@ -597,10 +677,12 @@ function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
 
     if eco.lethal_equivalents_survival > 0.0
         bs0 = eco.lethal_equivalents_survival
-        lo_m = _rebuild_ecoevo_model(eco; lethal_equivalents_survival=bs0 * (1.0 - δ))
-        hi_m = _rebuild_ecoevo_model(eco; lethal_equivalents_survival=bs0 * (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, bs0, lo_m, hi_m, bs0 * (1.0 - δ),
-                                               bs0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_ecoevo_model(eco; lethal_equivalents_survival = bs0 * (1.0 - δ))
+        hi_m = _rebuild_ecoevo_model(eco; lethal_equivalents_survival = bs0 * (1.0 + δ))
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, bs0, lo_m, hi_m, bs0 * (1.0 - δ),
+            bs0 * (1.0 + δ), base_res
+        )
         push!(params, :lethal_equivalents_survival)
         push!(base_vals, bs0)
         push!(ext_sens, ds)
@@ -612,10 +694,12 @@ function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
 
     if eco.lethal_equivalents_fecundity > 0.0
         bf0 = eco.lethal_equivalents_fecundity
-        lo_m = _rebuild_ecoevo_model(eco; lethal_equivalents_fecundity=bf0 * (1.0 - δ))
-        hi_m = _rebuild_ecoevo_model(eco; lethal_equivalents_fecundity=bf0 * (1.0 + δ))
-        ds, de, rs, re, ts = _crn_central_diff(runner, bf0, lo_m, hi_m, bf0 * (1.0 - δ),
-                                               bf0 * (1.0 + δ), base_res)
+        lo_m = _rebuild_ecoevo_model(eco; lethal_equivalents_fecundity = bf0 * (1.0 - δ))
+        hi_m = _rebuild_ecoevo_model(eco; lethal_equivalents_fecundity = bf0 * (1.0 + δ))
+        ds, de, rs, re, ts = _crn_central_diff(
+            runner, bf0, lo_m, hi_m, bf0 * (1.0 - δ),
+            bf0 * (1.0 + δ), base_res
+        )
         push!(params, :lethal_equivalents_fecundity)
         push!(base_vals, bf0)
         push!(ext_sens, ds)
@@ -626,11 +710,11 @@ function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
     end
 
     r0 = eco.ne_nc_ratio
-    lo_r = max(1e-4, r0 * (1.0 - δ))
+    lo_r = max(1.0e-4, r0 * (1.0 - δ))
     hi_r = min(1.0, r0 * (1.0 + δ))
     if hi_r > lo_r
-        lo_m = _rebuild_ecoevo_model(eco; ne_nc_ratio=lo_r)
-        hi_m = _rebuild_ecoevo_model(eco; ne_nc_ratio=hi_r)
+        lo_m = _rebuild_ecoevo_model(eco; ne_nc_ratio = lo_r)
+        hi_m = _rebuild_ecoevo_model(eco; ne_nc_ratio = hi_r)
         ds, de, rs, re, ts = _crn_central_diff(runner, r0, lo_m, hi_m, lo_r, hi_r, base_res)
         push!(params, :ne_nc_ratio)
         push!(base_vals, r0)
@@ -641,8 +725,10 @@ function pva_elasticity(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
         push!(tte_sens, ts)
     end
 
-    return PVAElasticityResult(params, base_vals, ext_sens, ext_elas, r_sens, r_elas,
-                               tte_sens, base_res, δ)
+    return PVAElasticityResult(
+        params, base_vals, ext_sens, ext_elas, r_sens, r_elas,
+        tte_sens, base_res, δ
+    )
 end
 
 """
@@ -679,59 +765,85 @@ At each scheduled time `t ∈ migrant_times`, adds `n_migrants` individuals to
 ``m_t = n_{\\text{mig}} / (N_t + n_{\\text{mig}})``), and applies optional ``F_1``
 outbreeding depression penalty `outbreeding_penalty ∈ [0, 1)`.
 """
-function assisted_gene_flow(eco::EcoEvoPVAModel; n0, horizon::Integer=50,
-                            migrant_times::AbstractVector{<:Integer}=[10, 20, 30],
-                            n_migrants::Union{Real,AbstractVector{<:Real}}=5,
-                            migrant_stage::Integer=size(eco.demography.U, 1),
-                            outbreeding_penalty::Real=0.0, n_reps::Integer=1000,
-                            quasi_extinction_threshold::Real=1, conf::Real=0.95,
-                            rng::AbstractRNG=Xoshiro(1))
+function assisted_gene_flow(
+        eco::EcoEvoPVAModel; n0, horizon::Integer = 50,
+        migrant_times::AbstractVector{<:Integer} = [10, 20, 30],
+        n_migrants::Union{Real, AbstractVector{<:Real}} = 5,
+        migrant_stage::Integer = size(eco.demography.U, 1),
+        outbreeding_penalty::Real = 0.0, n_reps::Integer = 1000,
+        quasi_extinction_threshold::Real = 1, conf::Real = 0.95,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     H = Int(horizon)
     H >= 1 || throw(PVADomainError(:horizon, horizon, "horizon must be >= 1"))
     R = Int(n_reps)
     R >= 1 || throw(PVADomainError(:n_reps, n_reps, "n_reps must be >= 1"))
     nx = _check_nonneg(quasi_extinction_threshold, :quasi_extinction_threshold)
     c = _check_conf(conf)
-    δ = _check_prob(outbreeding_penalty, :outbreeding_penalty; strict_upper=true,
-                    errtype=GeneticsDomainError)
+    δ = _check_prob(
+        outbreeding_penalty, :outbreeding_penalty; strict_upper = true,
+        errtype = GeneticsDomainError
+    )
     S = size(eco.demography.U, 1)
     ms = Int(migrant_stage)
     (1 <= ms <= S) ||
-        throw(PVADomainError(:migrant_stage, migrant_stage,
-                             "migrant_stage must lie in 1:$S"))
+        throw(
+        PVADomainError(
+            :migrant_stage, migrant_stage,
+            "migrant_stage must lie in 1:$S"
+        )
+    )
 
     mtimes = Int[Int(t) for t in migrant_times]
     all(t -> 1 <= t <= H, mtimes) ||
-        throw(PVADomainError(:migrant_times, migrant_times,
-                             "all migrant_times must lie in 1:$H"))
+        throw(
+        PVADomainError(
+            :migrant_times, migrant_times,
+            "all migrant_times must lie in 1:$H"
+        )
+    )
     nmigs = if n_migrants isa Real
-        fill(_check_nonneg(n_migrants, :n_migrants; errtype=GeneticsDomainError),
-             length(mtimes))
+        fill(
+            _check_nonneg(n_migrants, :n_migrants; errtype = GeneticsDomainError),
+            length(mtimes)
+        )
     else
         length(n_migrants) == length(mtimes) ||
-            throw(PVADomainError(:n_migrants, length(n_migrants),
-                                 "n_migrants vector must match length of migrant_times"))
-        Float64[_check_nonneg(v, :n_migrants; errtype=GeneticsDomainError)
-                for v in n_migrants]
+            throw(
+            PVADomainError(
+                :n_migrants, length(n_migrants),
+                "n_migrants vector must match length of migrant_times"
+            )
+        )
+        Float64[
+            _check_nonneg(v, :n_migrants; errtype = GeneticsDomainError)
+                for v in n_migrants
+        ]
     end
-    sched = Dict{Int,Float64}()
+    sched = Dict{Int, Float64}()
     for (t, v) in zip(mtimes, nmigs)
         sched[t] = get(sched, t, 0.0) + v
     end
 
     q_probs = Float64[0.05, 0.25, 0.5, 0.75, 0.95]
     base_seed = rand(rng, UInt64)
-    base_res = _simulate_ecoevo_core(eco; n0, horizon=H, n_reps=R, nx, conf=c, q_probs,
-                                     store_trajectories=false, base_seed)
-    resc_res = _simulate_ecoevo_core(eco; n0, horizon=H, n_reps=R, nx, conf=c, q_probs,
-                                     store_trajectories=false, base_seed,
-                                     migrant_schedule=sched, migrant_stage=ms,
-                                     outbreeding_penalty=δ)
+    base_res = _simulate_ecoevo_core(
+        eco; n0, horizon = H, n_reps = R, nx, conf = c, q_probs,
+        store_trajectories = false, base_seed
+    )
+    resc_res = _simulate_ecoevo_core(
+        eco; n0, horizon = H, n_reps = R, nx, conf = c, q_probs,
+        store_trajectories = false, base_seed,
+        migrant_schedule = sched, migrant_stage = ms,
+        outbreeding_penalty = δ
+    )
     red = base_res.final_extinction_prob - resc_res.final_extinction_prob
     f_base = base_res.mean_inbreeding === nothing ? eco.initial_inbreeding :
-             base_res.mean_inbreeding[end]
+        base_res.mean_inbreeding[end]
     f_resc = resc_res.mean_inbreeding === nothing ? eco.initial_inbreeding :
-             resc_res.mean_inbreeding[end]
-    return AssistedGeneFlowResult(base_res, resc_res, mtimes, nmigs, ms, δ, red, f_base,
-                                  f_resc)
+        resc_res.mean_inbreeding[end]
+    return AssistedGeneFlowResult(
+        base_res, resc_res, mtimes, nmigs, ms, δ, red, f_base,
+        f_resc
+    )
 end

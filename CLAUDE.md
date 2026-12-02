@@ -98,5 +98,6 @@ julia +1.13 --project=docs docs/make.jl --no-deploy
 
 ## Style
 
-`JuliaFormatter` v2 (`style = "yas"`); `snake_case` functions, `CamelCase` types, leading
-underscore for internals; British spelling in prose and American in identifiers; no emojis.
+Formatted with `Runic.jl` (`julia +1.13 --project=@runic -m Runic --inplace .`);
+`snake_case` functions, `CamelCase` types, leading underscore for internals; British
+spelling in prose and American in identifiers; no emojis.

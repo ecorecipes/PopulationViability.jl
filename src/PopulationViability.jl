@@ -41,15 +41,15 @@ module PopulationViability
 
 using Distributions: Beta, Binomial, Chisq, Poisson, TDist, quantile
 using EcologicalInterfaces: EcologicalInterfaces, AbstractEffectiveSizeDefinition,
-                            AbstractResilienceDefinition, AdditiveVarianceEffectiveSize,
-                            CriticalSpeedResilience, EffectiveSizeEstimate,
-                            EvolutionaryRescueResilience, InbreedingEffectiveSize,
-                            NoIntervention, PersistenceResilience,
-                            ProportionalEffectiveSize, RecoveryDebtResilience,
-                            ResilienceEstimate, TemporalHarmonicEffectiveSize,
-                            apply_action, cumulative_effective_size, draw_weights,
-                            effective_size, evaluate_resilience, no_intervention, outcome,
-                            parameter_draws, simulate, with_parameters
+    AbstractResilienceDefinition, AdditiveVarianceEffectiveSize,
+    CriticalSpeedResilience, EffectiveSizeEstimate,
+    EvolutionaryRescueResilience, InbreedingEffectiveSize,
+    NoIntervention, PersistenceResilience,
+    ProportionalEffectiveSize, RecoveryDebtResilience,
+    ResilienceEstimate, TemporalHarmonicEffectiveSize,
+    apply_action, cumulative_effective_size, draw_weights,
+    effective_size, evaluate_resilience, no_intervention, outcome,
+    parameter_draws, simulate, with_parameters
 using LinearAlgebra: Diagonal, I, Symmetric, cholesky, eigen, eigvals, issuccess
 using Logging: @warn
 using Optim: Optim
@@ -73,19 +73,19 @@ export deterministic_growth_rate, stable_stage_distribution, simulate_pva, pva_e
 export LETHAL_EQUIVALENTS_JUVENILE, LETHAL_EQUIVALENTS_TOTAL
 export InbreedingTrajectory, GeneticRescueResult, EcoEvoPVAModel, AssistedGeneFlowResult
 export effective_population_size, ne_nc_ratio, inbreeding_trajectory,
-       inbreeding_depression_factor, haploid_lethal_equivalents,
-       from_diploid_lethal_equivalents, genetic_rescue_effect, assisted_gene_flow
+    inbreeding_depression_factor, haploid_lethal_equivalents,
+    from_diploid_lethal_equivalents, genetic_rescue_effect, assisted_gene_flow
 export AbstractGeneticCoupling, AbstractGeneticState, NoGeneticCoupling,
-       ParametricInbreedingCoupling, ParametricInbreedingState,
-       CSDDiploidMaleCoupling, CSDDiploidMaleState, csd_diploid_male_load
+    ParametricInbreedingCoupling, ParametricInbreedingState,
+    CSDDiploidMaleCoupling, CSDDiploidMaleState, csd_diploid_male_load
 export init_genetic_state, step_genetics!, genetic_fitness_factor,
-       genetic_fecundity_factor, apply_gene_flow!, genetic_summary, baseline_coupling
+    genetic_fecundity_factor, apply_gene_flow!, genetic_summary, baseline_coupling
 export ExtinctionVortexSpec, ExtinctionVortexResult, simulate_extinction_vortex,
-       extinction_vortex_pva
+    extinction_vortex_pva
 export GeneticRescueSpec, GeneticRescuePolicyResult, simulate_genetic_rescue,
-       genetic_rescue_pva
+    genetic_rescue_pva
 export MovingOptimumPVAModel, MovingOptimumPVAResult, simulate_moving_optimum,
-       moving_optimum_critical_speed
+    moving_optimum_critical_speed
 
 # MVP & IUCN Criterion E
 export MVPResult, IUCNCriterionEResult
@@ -94,12 +94,12 @@ export minimum_viable_population, iucn_criterion_e
 # Translocation, reintroduction & invasive eradication stopping
 export TranslocationResult, ReganStoppingResult, RoutStoppingResult
 export simulate_translocation, regan_expected_cost, regan_stopping_rule,
-       rout_posterior_eradication, rout_stopping_rule
+    rout_posterior_eradication, rout_stopping_rule
 
 # EcologicalInterfaces adapter problems & weak-dependency extension entry points
 export PVAScenarioProblem, TranslocationScenarioProblem
 export stage_pva_from_mpm, pva_utility, pva_decision_problem,
-       translocation_decision_problem, eradication_stopping_from_occupancy
+    translocation_decision_problem, eradication_stopping_from_occupancy
 
 include("errors.jl")
 include("utils.jl")
