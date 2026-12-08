@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Invasive eradication stopping rules and translocation decision analysis · PopulationViability.jl</title><meta name="title" content="Invasive eradication stopping rules and translocation decision analysis · PopulationViability.jl"/><meta property="og:title" content="Invasive eradication stopping rules and translocation decision analysis · PopulationViability.jl"/><meta property="twitter:title" content="Invasive eradication stopping rules and translocation decision analysis · PopulationViability.jl"/><meta name="description" content="Documentation for PopulationViability.jl."/><meta property="og:description" content="Documentation for PopulationViability.jl."/><meta property="twitter:description" content="Documentation for PopulationViability.jl."/><meta property="og:url" content="https://ecorecipes.github.io/PopulationViability.jl/tutorials/03_ecology_reintroduction_and_eradication_stopping/"/><meta property="twitter:url" content="https://ecorecipes.github.io/PopulationViability.jl/tutorials/03_ecology_reintroduction_and_eradication_stopping/"/><link rel="canonical" href="https://ecorecipes.github.io/PopulationViability.jl/tutorials/03_ecology_reintroduction_and_eradication_stopping/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">PopulationViability.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case studies</span><ul><li><input class="collapse-toggle" id="menuitem-2-1" type="checkbox" checked/><label class="tocitem" for="menuitem-2-1"><span class="docs-label">Ecology</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../01_ecology_dennis1991_grizzly_and_statespace_pva/">Count-based diffusion PVA and state-space observation-error separation</a></li><li><a class="tocitem" href="../02_ecology_extinction_vortex_genetics_and_mvp/">The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E</a></li><li class="is-active"><a class="tocitem" href>Invasive eradication stopping rules and translocation decision analysis</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#1.-Linking-EcologicalMonitoring.jl-occupancy-models-to-eradication-stopping-rules"><span>1. Linking <code>EcologicalMonitoring.jl</code> occupancy models to eradication stopping rules</span></a></li><li><a class="tocitem" href="#2.-Translocation-and-head-starting-optimisation-via-DecisionAnalysis.jl"><span>2. Translocation and head-starting optimisation via <code>DecisionAnalysis.jl</code></span></a></li><li><a class="tocitem" href="#3.-Fidelity-certification-via-ResilienceCore.CoarseningBound"><span>3. Fidelity certification via <code>ResilienceCore.CoarseningBound</code></span></a></li></ul></li></ul></li></ul></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/count_pva/">Count-based and state-space PVA</a></li><li><a class="tocitem" href="../../api/mechanistic_pva/">Mechanistic stochastic PVA</a></li><li><a class="tocitem" href="../../api/genetics/">Conservation genetics and extinction vortex</a></li><li><a class="tocitem" href="../../api/mvp_iucn/">MVP and IUCN Criterion E</a></li><li><a class="tocitem" href="../../api/recovery_eradication/">Translocation and eradication stopping</a></li><li><a class="tocitem" href="../../api/interfaces/">Ecosystem interfaces and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case studies</a></li><li><a class="is-disabled">Ecology</a></li><li class="is-active"><a href>Invasive eradication stopping rules and translocation decision analysis</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Invasive eradication stopping rules and translocation decision analysis</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/PopulationViability.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/PopulationViability.jl/blob/main/docs/src/tutorials/03_ecology_reintroduction_and_eradication_stopping.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Invasive-eradication-stopping-rules-and-translocation-decision-analysis"><a class="docs-heading-anchor" href="#Invasive-eradication-stopping-rules-and-translocation-decision-analysis">Invasive eradication stopping rules and translocation decision analysis</a><a id="Invasive-eradication-stopping-rules-and-translocation-decision-analysis-1"></a><a class="docs-heading-anchor-permalink" href="#Invasive-eradication-stopping-rules-and-translocation-decision-analysis" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#1-linking-ecologicalmonitoringjl-occupancy-models-to-eradication-stopping-rules">1. Linking <code>EcologicalMonitoring.jl</code> occupancy models to eradication stopping rules</a></li><li><a href="#2-translocation-and-head-starting-optimisation-via-decisionanalysisjl">2. Translocation and head-starting optimisation via <code>DecisionAnalysis.jl</code></a></li><li><a href="#3-fidelity-certification-via-resiliencecorecoarseningbound">3. Fidelity certification via <code>ResilienceCore.CoarseningBound</code></a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Conservation managers routinely confront two mirror-image decision problems under stochasticity and imperfect observation:</p><ol><li><strong>When to stop looking for an invasive species</strong> after consecutive  zero-detection surveys (Regan et al. 2006, <em>Ecological Applications</em>  16:1098–1105; Rout, Salomon &amp; McCarthy 2009, <em>Journal of Applied  Ecology</em> 46:1303–1309; Rout et al. 2014, <em>Conservation Letters</em>  7:392–398), where survey detection probabilities <span>$p$</span> and site  persistence <span>$1 - \epsilon$</span> must be estimated from  imperfect-detection monitoring data (<code>EcologicalMonitoring.jl</code>).</li><li><strong>How to design a reintroduction / head-starting translocation  programme</strong> balancing source harvest risk, post-release acclimation  mortality, and management costs under parameter uncertainty  (<code>DecisionAnalysis.jl</code>), while certifying Monte Carlo and  diffusion-surrogate extinction-risk fidelity via  <code>ResilienceCore.CoarseningBound</code>.</li></ol><pre><code class="language-julia hljs">using DecisionAnalysis
+using EcologicalInterfaces
+using EcologicalMonitoring
+using PopulationViability
+using Plots
+using Random
+using ResilienceCore
+using Statistics
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))</code></pre><h2 id="1.-Linking-EcologicalMonitoring.jl-occupancy-models-to-eradication-stopping-rules"><a class="docs-heading-anchor" href="#1.-Linking-EcologicalMonitoring.jl-occupancy-models-to-eradication-stopping-rules">1. Linking <code>EcologicalMonitoring.jl</code> occupancy models to eradication stopping rules</a><a id="1.-Linking-EcologicalMonitoring.jl-occupancy-models-to-eradication-stopping-rules-1"></a><a class="docs-heading-anchor-permalink" href="#1.-Linking-EcologicalMonitoring.jl-occupancy-models-to-eradication-stopping-rules" title="Permalink"></a></h2><p>Suppose a biosecurity team conducts multi-season occupancy monitoring across 50 management blocks (4 seasons, 3 repeat visits per season) following control of an invasive mammal or weed. We simulate and fit a MacKenzie et al. (2003) dynamic occupancy model using <code>EcologicalMonitoring.jl</code> and pass the fitted object directly to <code>eradication_stopping_from_occupancy</code> (<code>PopulationViabilityMonitoringExt</code>), which extracts the latest occupancy <span>$\hat{\psi}_T$</span>, per-visit detection <span>$\hat{p}_T$</span>, and natural persistence <span>$1 - \hat{\epsilon}_T$</span> automatically:</p><pre><code class="language-julia hljs">sim_dyn = simulate_dynamic_occupancy(50, 4, 3, 0.45, 0.03, 0.22, 0.35; seed=2026)
+dyn_fit = fit_dynamic_occupancy(sim_dyn.data)
+
+# Rout et al. (2009/2014) Bayesian eradication stopping across survey effort K = 1, 2, 3 visits
+rout_k1 = eradication_stopping_from_occupancy(dyn_fit; rule=:rout, target_confidence=0.95,
+                                              visits_per_survey=1)
+rout_k2 = eradication_stopping_from_occupancy(dyn_fit; rule=:rout, target_confidence=0.95,
+                                              visits_per_survey=2)
+rout_k3 = eradication_stopping_from_occupancy(dyn_fit; rule=:rout, target_confidence=0.95,
+                                              visits_per_survey=3)
+# Compare against static Rout (ignoring natural extinction, p_persist = 1.0)
+rout_static = eradication_stopping_from_occupancy(dyn_fit; rule=:rout,
+                                                  target_confidence=0.95, p_persist=1.0,
+                                                  visits_per_survey=1)
+
+# Regan et al. (2006) cost-optimal stopping rule ($15k/survey vs $1.5M escape damage)
+regan_k1 = eradication_stopping_from_occupancy(dyn_fit; rule=:regan, survey_cost=15_000.0,
+                                               damage_cost=1_500_000.0, discount=0.03,
+                                               visits_per_survey=1)
+regan_k2 = eradication_stopping_from_occupancy(dyn_fit; rule=:regan, survey_cost=26_000.0,
+                                               damage_cost=1_500_000.0, discount=0.03,
+                                               visits_per_survey=2)
+
+stop_rows = [
+    [&quot;Rout (K=1 visit, dynamic persist)&quot;, rout_k1.p_detect, rout_k1.p_persist,
+     rout_k1.required_surveys, rout_k1.posterior_eradicated_at_stop, nothing],
+    [&quot;Rout (K=1 visit, static s=1)&quot;, rout_static.p_detect, rout_static.p_persist,
+     rout_static.required_surveys, rout_static.posterior_eradicated_at_stop, nothing],
+    [&quot;Rout (K=2 visits, dynamic persist)&quot;, rout_k2.p_detect, rout_k2.p_persist,
+     rout_k2.required_surveys, rout_k2.posterior_eradicated_at_stop, nothing],
+    [&quot;Rout (K=3 visits, dynamic persist)&quot;, rout_k3.p_detect, rout_k3.p_persist,
+     rout_k3.required_surveys, rout_k3.posterior_eradicated_at_stop, nothing],
+    [&quot;Regan (K=1, Cs=15k, Ce=1.5M, r=3%)&quot;, regan_k1.p_detect, 1.0,
+     regan_k1.optimal_surveys, regan_k1.posterior_eradicated_at_stop,
+     regan_k1.expected_total_cost],
+    [&quot;Regan (K=2, Cs=26k, Ce=1.5M, r=3%)&quot;, regan_k2.p_detect, 1.0,
+     regan_k2.optimal_surveys, regan_k2.posterior_eradicated_at_stop,
+     regan_k2.expected_total_cost],
+]
+md_table([&quot;Stopping rule&quot;, &quot;p_detect&quot;, &quot;p_persist&quot;, &quot;Stop n*&quot;, &quot;P(erad)&quot;, &quot;Min E[Cost]&quot;],
+         stop_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Stopping rule</th><th style="text-align: right">p_detect</th><th style="text-align: right">p_persist</th><th style="text-align: right">Stop n*</th><th style="text-align: right">P(erad)</th><th style="text-align: right">Min E[Cost]</th></tr><tr><td style="text-align: left">Rout (K=1 visit, dynamic persist)</td><td style="text-align: right">0.289</td><td style="text-align: right">0.897</td><td style="text-align: right">5</td><td style="text-align: right">0.959</td><td style="text-align: right">-</td></tr><tr><td style="text-align: left">Rout (K=1 visit, static s=1)</td><td style="text-align: right">0.289</td><td style="text-align: right">1.0</td><td style="text-align: right">7</td><td style="text-align: right">0.96</td><td style="text-align: right">-</td></tr><tr><td style="text-align: left">Rout (K=2 visits, dynamic persist)</td><td style="text-align: right">0.495</td><td style="text-align: right">0.897</td><td style="text-align: right">3</td><td style="text-align: right">0.963</td><td style="text-align: right">-</td></tr><tr><td style="text-align: left">Rout (K=3 visits, dynamic persist)</td><td style="text-align: right">0.641</td><td style="text-align: right">0.897</td><td style="text-align: right">2</td><td style="text-align: right">0.958</td><td style="text-align: right">-</td></tr><tr><td style="text-align: left">Regan (K=1, Cs=15k, Ce=1.5M, r=3%)</td><td style="text-align: right">0.289</td><td style="text-align: right">1.0</td><td style="text-align: right">8</td><td style="text-align: right">0.972</td><td style="text-align: right">112927.888</td></tr><tr><td style="text-align: left">Regan (K=2, Cs=26k, Ce=1.5M, r=3%)</td><td style="text-align: right">0.495</td><td style="text-align: right">1.0</td><td style="text-align: right">4</td><td style="text-align: right">0.972</td><td style="text-align: right">110465.447</td></tr></table><p>Ignoring natural local extinction (<span>$\hat{\epsilon} \approx 0.103$</span>, so <span>$s = 1 - \hat{\epsilon} \approx 0.897$</span>) requires two extra unnecessary survey years under Rout’s rule (<span>$n^* = 7$</span> vs <span>$5$</span>), while doubling within-season survey visits from <span>$K = 1$</span> to <span>$K = 2$</span> boosts per-season detection from <code>0.289</code> to <code>0.495</code>, halving Regan’s optimal stopping horizon (<span>$n^* = 8 \to 4$</span>) and lowering expected total biosecurity expenditure!</p><pre><code class="language-julia hljs">e1 = plot(; xlabel=&quot;Consecutive zero-detection surveys (n)&quot;,
+          ylabel=&quot;Posterior P(eradicated | 0^n)&quot;,
+          title=&quot;Rout (2009/2014) Bayesian eradication curves&quot;, ylims=(0.4, 1.01))
+plot!(e1, 0:(length(rout_static.posterior_eradicated_curve) - 1),
+      rout_static.posterior_eradicated_curve; color=:grey45, ls=:dash, lw=2,
+      label=&quot;K=1 (static s=1)&quot;)
+plot!(e1, 0:(length(rout_k1.posterior_eradicated_curve) - 1),
+      rout_k1.posterior_eradicated_curve; color=:steelblue, lw=2.5,
+      label=&quot;K=1 (dynamic s=1-eps)&quot;)
+plot!(e1, 0:(length(rout_k2.posterior_eradicated_curve) - 1),
+      rout_k2.posterior_eradicated_curve; color=:forestgreen, lw=2.5,
+      label=&quot;K=2 (dynamic s=1-eps)&quot;)
+hline!(e1, [0.95]; color=:firebrick, ls=:dot, lw=1.5, label=&quot;95% target&quot;)
+
+n_grid = 0:(length(regan_k1.cost_curve) - 1)
+e2 = plot(n_grid, regan_k1.cost_curve ./ 1000.0; color=:steelblue, lw=2.5,
+          label=&quot;K=1 (Cs=\$15k/yr)&quot;, xlabel=&quot;Stopping rule n (consecutive zeros)&quot;,
+          ylabel=&quot;Expected total cost (\$k)&quot;, title=&quot;Regan (2006) cost-optimal stopping&quot;)
+plot!(e2, 0:(length(regan_k2.cost_curve) - 1), regan_k2.cost_curve ./ 1000.0;
+      color=:forestgreen, lw=2.5, label=&quot;K=2 (Cs=\$26k/yr)&quot;)
+scatter!(e2, [regan_k1.optimal_surveys], [regan_k1.expected_total_cost / 1000.0];
+         color=:steelblue, ms=6, label=&quot;Optimum K=1 (n*=$(regan_k1.optimal_surveys))&quot;)
+scatter!(e2, [regan_k2.optimal_surveys], [regan_k2.expected_total_cost / 1000.0];
+         color=:forestgreen, ms=6, label=&quot;Optimum K=2 (n*=$(regan_k2.optimal_surveys))&quot;)
+
+png_figure(plot(e1, e2; layout=(1, 2), size=(880, 380), legend=:bottomright))</code></pre><p><img src="../03_ecology_reintroduction_and_eradication_stopping_files/figure-commonmark/cell-4-output-1.png" alt/></p><h2 id="2.-Translocation-and-head-starting-optimisation-via-DecisionAnalysis.jl"><a class="docs-heading-anchor" href="#2.-Translocation-and-head-starting-optimisation-via-DecisionAnalysis.jl">2. Translocation and head-starting optimisation via <code>DecisionAnalysis.jl</code></a><a id="2.-Translocation-and-head-starting-optimisation-via-DecisionAnalysis.jl-1"></a><a class="docs-heading-anchor-permalink" href="#2.-Translocation-and-head-starting-optimisation-via-DecisionAnalysis.jl" title="Permalink"></a></h2><p>We now evaluate four candidate conservation recovery strategies for a threatened vertebrate with a single vulnerable wild source population (<span>$N_0 = 65$</span>, subject to rare catastrophes) and an unoccupied restored habitat reserve (<span>$N_0 = 0$</span>):</p><ol><li><code>no_release</code>: leave the single source population unharvested  (<code>no_intervention</code>, cost 0).</li><li><code>wild_direct</code>: harvest 12 wild individuals per year for 3 years for  direct hard release (acclimation survival  <span>$p_{\text{acc}} \approx 0.55$</span>, low cost).</li><li><code>wild_headstart</code>: harvest 12 wild individuals per year for 3 years  with soft-release head-starting (acclimation survival  <span>$p_{\text{acc}} \approx 0.85$</span> and <span>$1.20\times$</span> release-year survival  boost, moderate cost).</li><li><code>ex_situ_headstart</code>: release 15 captive-bred head-started  individuals per year for 4 years with zero wild harvest impact  (higher cost).</li></ol><p>First we run paired direct translocation simulations (<code>simulate_translocation</code>) to inspect the source–recipient trade-off:</p><pre><code class="language-julia hljs">src_model = StochasticPVAModel(; survival=0.79, fecundity=0.27, env_sd_survival=0.16,
+                               catastrophe_prob=0.05, catastrophe_survival_mult=0.45,
+                               catastrophe_fecundity_mult=0.40, density_dependence=:ricker,
+                               carrying_capacity=140.0)
+rec_model = StochasticPVAModel(; survival=0.80, fecundity=0.29, env_sd_survival=0.15,
+                               catastrophe_prob=0.03, catastrophe_survival_mult=0.55,
+                               catastrophe_fecundity_mult=0.45, density_dependence=:ricker,
+                               carrying_capacity=180.0)
+
+tr_none = simulate_translocation(rec_model; source_model=src_model, source_n0=65,
+                                 recipient_n0=0, release_schedule=Dict{Int,Float64}(),
+                                 horizon=40, n_reps=600, rng=Xoshiro(10))
+tr_direct = simulate_translocation(rec_model; source_model=src_model, source_n0=65,
+                                   recipient_n0=0, release_times=[1, 2, 3],
+                                   release_sizes=12, acclimation_survival=0.55,
+                                   headstart_survival_boost=1.0, horizon=40, n_reps=600,
+                                   rng=Xoshiro(10))
+tr_hs = simulate_translocation(rec_model; source_model=src_model, source_n0=65,
+                               recipient_n0=0, release_times=[1, 2, 3], release_sizes=12,
+                               acclimation_survival=0.85, headstart_survival_boost=1.20,
+                               horizon=40, n_reps=600, rng=Xoshiro(10))
+tr_captive = simulate_translocation(rec_model; source_model=src_model, source_n0=65,
+                                    recipient_n0=0, release_schedule=Dict{Int,Float64}(),
+                                    horizon=40, n_reps=600, rng=Xoshiro(10))
+# Ex-situ recipient established independently of wild source harvest:
+tr_exsitu_rec = simulate_translocation(rec_model; source_model=nothing, recipient_n0=0,
+                                       release_times=[1, 2, 3, 4], release_sizes=15,
+                                       acclimation_survival=0.80,
+                                       headstart_survival_boost=1.20, horizon=40,
+                                       n_reps=600, rng=Xoshiro(11))
+meta_exsitu = tr_none.source.final_extinction_prob *
+              tr_exsitu_rec.recipient.final_extinction_prob
+
+tr_rows = [
+    [&quot;No release (single pop)&quot;, 0.0, tr_none.source.final_extinction_prob,
+     tr_none.metapopulation_extinction_prob[end], tr_none.total_harvested],
+    [&quot;Wild direct release&quot;, tr_direct.establishment_prob,
+     tr_direct.source.final_extinction_prob, tr_direct.metapopulation_extinction_prob[end],
+     tr_direct.total_harvested],
+    [&quot;Wild head-start release&quot;, tr_hs.establishment_prob,
+     tr_hs.source.final_extinction_prob, tr_hs.metapopulation_extinction_prob[end],
+     tr_hs.total_harvested],
+    [&quot;Ex-situ captive head-start&quot;, tr_exsitu_rec.establishment_prob,
+     tr_none.source.final_extinction_prob, meta_exsitu, 0.0],
+]
+md_table([&quot;Strategy&quot;, &quot;Recipient P(est)&quot;, &quot;Source P_ext&quot;, &quot;Metapop P_ext&quot;,
+          &quot;Wild harvested&quot;], tr_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Strategy</th><th style="text-align: right">Recipient P(est)</th><th style="text-align: right">Source P_ext</th><th style="text-align: right">Metapop P_ext</th><th style="text-align: right">Wild harvested</th></tr><tr><td style="text-align: left">No release (single pop)</td><td style="text-align: right">0.0</td><td style="text-align: right">0.07</td><td style="text-align: right">0.07</td><td style="text-align: right">0.0</td></tr><tr><td style="text-align: left">Wild direct release</td><td style="text-align: right">0.973</td><td style="text-align: right">0.208</td><td style="text-align: right">0.012</td><td style="text-align: right">35.893</td></tr><tr><td style="text-align: left">Wild head-start release</td><td style="text-align: right">0.998</td><td style="text-align: right">0.208</td><td style="text-align: right">0.0</td><td style="text-align: right">35.893</td></tr><tr><td style="text-align: left">Ex-situ captive head-start</td><td style="text-align: right">1.0</td><td style="text-align: right">0.07</td><td style="text-align: right">0.0</td><td style="text-align: right">0.0</td></tr></table><p>Next we wrap the translocation decision under ecological uncertainty (uncertain post-release acclimation survival <span>$p_{\text{acc}} \in [0.45, 0.90]$</span> and recipient catastrophe frequency) into a <code>TranslocationScenarioProblem</code> and solve it live in <code>DecisionAnalysis.jl</code>:</p><pre><code class="language-julia hljs">function recovery_strategy(src, rec, θ, action)
+    rec_θ = StochasticPVAModel(; survival=0.80, fecundity=0.29, env_sd_survival=0.15,
+                               catastrophe_prob=θ.rec_cat, catastrophe_survival_mult=0.55,
+                               catastrophe_fecundity_mult=0.45, density_dependence=:ricker,
+                               carrying_capacity=180.0)
+    if action === :wild_direct
+        return (; recipient_model=rec_θ, release_times=[1, 2, 3], release_sizes=12,
+                acclimation_survival=θ.p_acc_direct, headstart_survival_boost=1.0,
+                cost=0.06)
+    elseif action === :wild_headstart
+        return (; recipient_model=rec_θ, release_times=[1, 2, 3], release_sizes=12,
+                acclimation_survival=min(0.95, θ.p_acc_direct + 0.25),
+                headstart_survival_boost=1.20, cost=0.14)
+    elseif action === :ex_situ_headstart
+        return (; source_model=nothing, recipient_model=rec_θ,
+                release_times=[1, 2, 3, 4], release_sizes=15,
+                acclimation_survival=min(0.95, θ.p_acc_direct + 0.22),
+                headstart_survival_boost=1.20, cost=0.24)
+    else
+        return (; recipient_model=rec_θ, release_schedule=Dict{Int,Float64}(), cost=0.0)
+    end
+end
+
+tprob = TranslocationScenarioProblem(rec_model, (; p_acc_direct=0.55, rec_cat=0.03);
+                                     source_model=src_model, source_n0=65, recipient_n0=0,
+                                     horizon=35, n_reps=60,
+                                     strategy_effect=recovery_strategy)
+
+rng_d = Xoshiro(77)
+n_states = 16
+draws = (; p_acc_direct=clamp.(0.55 .+ 0.14 .* randn(rng_d, n_states), 0.30, 0.85),
+         rec_cat=clamp.(0.035 .+ 0.015 .* randn(rng_d, n_states), 0.005, 0.08))
+
+util = pva_utility(:net_benefit; benefit_key=:metapopulation_persistence,
+                   benefit_weight=1.0, cost_weight=0.5)
+dp = translocation_decision_problem(tprob,
+                                    [:no_release =&gt; no_intervention,
+                                     :wild_direct =&gt; :wild_direct,
+                                     :wild_headstart =&gt; :wild_headstart,
+                                     :ex_situ_headstart =&gt; :ex_situ_headstart];
+                                    draws, utility=util, replicates=1, seed=2026,
+                                    baseline=:no_release)
+
+res_eu = decide(dp, MaxExpectedUtility())
+res_mr = decide(dp, MinimaxRegret())
+res_mm = decide(dp, Maximin())
+val_info = evpi(dp)
+
+da_rows = [[res_eu.actions[i], res_eu.scores[i], res_mr.scores[i], res_mm.scores[i]]
+           for i in eachindex(res_eu.actions)]
+println(&quot;Recommended: MaxEU = &quot;, first_choice(res_eu),
+        &quot;, MinimaxRegret = &quot;, first_choice(res_mr),
+        &quot;, Maximin = &quot;, first_choice(res_mm),
+        &quot;, EVPI = &quot;, round(val_info; digits=4))
+md_table([&quot;Strategy&quot;, &quot;Expected Utility&quot;, &quot;Max Regret&quot;, &quot;Worst-Case Utility&quot;], da_rows;
+         digits=4)</code></pre><pre><code class="nohighlight hljs">Recommended: MaxEU = wild_direct, MinimaxRegret = wild_direct, Maximin = wild_direct, EVPI = 0.0129</code></pre><table><tr><th style="text-align: left">Strategy</th><th style="text-align: right">Expected Utility</th><th style="text-align: right">Max Regret</th><th style="text-align: right">Worst-Case Utility</th></tr><tr><td style="text-align: left"><code>no_release</code></td><td style="text-align: right">0.9615</td><td style="text-align: right">0.0533</td><td style="text-align: right">0.8833</td></tr><tr><td style="text-align: left"><code>wild_direct</code></td><td style="text-align: right">0.9638</td><td style="text-align: right">0.0467</td><td style="text-align: right">0.9367</td></tr><tr><td style="text-align: left"><code>wild_headstart</code></td><td style="text-align: right">0.93</td><td style="text-align: right">0.07</td><td style="text-align: right">0.93</td></tr><tr><td style="text-align: left"><code>ex_situ_headstart</code></td><td style="text-align: right">0.8779</td><td style="text-align: right">0.1367</td><td style="text-align: right">0.8633</td></tr></table><pre><code class="language-julia hljs">t1 = plot(tr_none.recipient.times, tr_none.metapopulation_extinction_prob; color=:grey40,
+          lw=2.5, label=&quot;No release (single pop)&quot;, xlabel=&quot;Year&quot;,
+          ylabel=&quot;Metapopulation P(extinction)&quot;, title=&quot;Metapopulation risk over 40 years&quot;)
+plot!(t1, tr_direct.recipient.times, tr_direct.metapopulation_extinction_prob;
+      color=:darkorange, lw=2.2, label=&quot;Wild direct release&quot;)
+plot!(t1, tr_hs.recipient.times, tr_hs.metapopulation_extinction_prob; color=:steelblue,
+      lw=2.5, label=&quot;Wild head-start release&quot;)
+
+t2 = bar([String(a) for a in res_eu.actions], res_eu.scores; legend=false,
+         color=[:grey55, :darkorange, :steelblue, :forestgreen],
+         xlabel=&quot;Recovery strategy&quot;, ylabel=&quot;Expected net utility&quot;,
+         title=&quot;DecisionAnalysis.jl strategy ranking&quot;, xrotation=15)
+
+png_figure(plot(t1, t2; layout=(1, 2), size=(880, 380)))</code></pre><p><img src="../03_ecology_reintroduction_and_eradication_stopping_files/figure-commonmark/cell-7-output-1.png" alt/></p><h2 id="3.-Fidelity-certification-via-ResilienceCore.CoarseningBound"><a class="docs-heading-anchor" href="#3.-Fidelity-certification-via-ResilienceCore.CoarseningBound">3. Fidelity certification via <code>ResilienceCore.CoarseningBound</code></a><a id="3.-Fidelity-certification-via-ResilienceCore.CoarseningBound-1"></a><a class="docs-heading-anchor-permalink" href="#3.-Fidelity-certification-via-ResilienceCore.CoarseningBound" title="Permalink"></a></h2><p>Finally, we certify both the Monte Carlo sampling error (Dvoretzky–Kiefer–Wolfowitz uniform total-variation bound) and the diffusion-surrogate discrepancy on our recipient viability projection, composing them into a single auditable <code>ResilienceCore.ModelLedger</code>:</p><pre><code class="language-julia hljs">cb_mc = coarsening_bound(tr_hs.recipient; confidence=0.95, method=:dkw,
+                         fine_model=:true_stochastic_pva, coarse_model=:mechanistic_pva)
+cdf_surr = quasi_extinction_cdf(tr_hs.recipient.stochastic_growth_rate, 0.04, 30.0, 1.0, 40)
+cb_surr = coarsening_bound(tr_hs.recipient, cdf_surr; confidence=0.95,
+                           fine_model=:mechanistic_pva, coarse_model=:diffusion_pva)
+cb_total = compose_bounds(cb_mc, cb_surr)
+led = derivation_ledger(tr_hs; model_name=:wild_headstart_translocation)
+
+println(&quot;DKW Monte Carlo TV bound (n=600, 95%): &quot;, round(cb_mc.error_bound; digits=4))
+println(&quot;Diffusion surrogate TV bound:          &quot;, round(cb_surr.error_bound; digits=4))
+println(&quot;Composed chain TV bound:               &quot;, round(cb_total.error_bound; digits=4))
+println(led)</code></pre><pre><code class="nohighlight hljs">DKW Monte Carlo TV bound (n=600, 95%): 0.0554
+Diffusion surrogate TV bound:          0.0571
+Composed chain TV bound:               0.1126
+ModelLedger(:wild_headstart_translocation, 1 event)</code></pre><p>Together with <a href="../01_ecology_dennis1991_grizzly_and_statespace_pva/">Case Study 1</a> and <a href="../02_ecology_extinction_vortex_genetics_and_mvp/">Case Study 2</a>, this completes an end-to-end conservation pipeline from imperfect-detection monitoring and matrix demography through genetic viability to certified decision analysis.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../02_ecology_extinction_vortex_genetics_and_mvp/">« The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E</a><a class="docs-footer-nextpage" href="../../api/count_pva/">Count-based and state-space PVA »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 8 December 2026 23:24">Tuesday 8 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
