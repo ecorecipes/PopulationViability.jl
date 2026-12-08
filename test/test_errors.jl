@@ -73,6 +73,20 @@
     )
     @test_throws PVADomainError simulate_pva(m; n0 = 50, horizon = 0)
     @test_throws PVADomainError simulate_pva(m; n0 = [50, 10], horizon = 10)
+    @test_throws PVADomainError estimate_extinction_risk(m; n0 = 20, horizon = 10, method = :bad)
+    @test_throws PVADomainError estimate_extinction_risk(
+        m; n0 = 20, horizon = 10, roulette_floor = 1.0
+    )
+    @test_throws PVADomainError estimate_extinction_risk(
+        m; n0 = 20, horizon = 10, max_rejections = 0
+    )
+    @test_throws PVADomainError estimate_extinction_risk(
+        m; n0 = 20, horizon = 10, quasi_extinction_threshold = 1, method = :pgf
+    )
+    @test_throws PVADomainError pva_elasticity(m; n0 = 20, horizon = 10, method = :bad)
+    @test_throws PVADomainError PVAScenarioProblem(
+        m, (;); n0 = 20, horizon = 10, risk_estimator = :bad
+    )
 
     # Genetics domain checks
     @test_throws GeneticsDomainError effective_population_size(Float64[])

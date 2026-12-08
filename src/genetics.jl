@@ -588,6 +588,34 @@ function simulate_pva(
     )
 end
 
+function estimate_extinction_risk(
+        eco::EcoEvoPVAModel; n0, horizon::Integer = 50,
+        n_reps::Integer = 1000, quasi_extinction_threshold::Real = 1,
+        method::Symbol = :forced_survival, roulette_floor::Real = 1.0e-6,
+        max_rejections::Integer = 200,
+        forced_survival_cap::Real = _FORCED_SURVIVAL_H_MAX,
+        rng::AbstractRNG = Xoshiro(42)
+    )
+    S = size(eco.demography.U, 1)
+    affected_mask = falses(S)
+    for st in eco.affected_survival_stages
+        affected_mask[st] = true
+    end
+    eco_params = _EcoEvoStepParams(
+        eco.lethal_equivalents_survival,
+        eco.lethal_equivalents_fecundity,
+        eco.ne_nc_ratio,
+        1.0 / eco.generation_length,
+        eco.initial_inbreeding,
+        eco.purging_rate,
+        affected_mask
+    )
+    return _estimate_extinction_risk_core(
+        eco.demography; n0, horizon, n_reps, quasi_extinction_threshold, method,
+        roulette_floor, max_rejections, forced_survival_cap, rng, eco_params
+    )
+end
+
 function _rebuild_ecoevo_model(
         eco::EcoEvoPVAModel; demography = eco.demography,
         lethal_equivalents_survival = eco.lethal_equivalents_survival,
@@ -607,15 +635,46 @@ end
 function pva_elasticity(
         eco::EcoEvoPVAModel; n0, horizon::Integer = 50,
         n_reps::Integer = 1000, quasi_extinction_threshold::Real = 1,
-        delta::Real = 0.05, rng::AbstractRNG = Xoshiro(1)
+        delta::Real = 0.05, method::Symbol = :indicator,
+        roulette_floor::Real = 1.0e-6, max_rejections::Integer = 200,
+        rng::AbstractRNG = Xoshiro(1)
     )
     δ = _check_prob(delta, :delta; strict_lower = true, strict_upper = true)
-    seed = rand(rng, UInt64)
-    runner = _PVACRNRunner{EcoEvoPVAModel, typeof(n0)}(
-        n0, Int(horizon), Int(n_reps),
-        Float64(quasi_extinction_threshold),
-        seed
+    method in VALID_RISK_METHODS ||
+        throw(
+        PVADomainError(
+            :method, method,
+            "method must be one of $(VALID_RISK_METHODS)"
+        )
     )
+    seed = rand(rng, UInt64)
+    if method === :indicator
+        runner = _PVACRNRunner{EcoEvoPVAModel, typeof(n0)}(
+            n0, Int(horizon), Int(n_reps),
+            Float64(quasi_extinction_threshold),
+            seed
+        )
+        return _pva_elasticity_ecoevo_loop(eco, runner, δ)
+    else
+        rf = _check_prob(roulette_floor, :roulette_floor; strict_upper = true)
+        M = Int(max_rejections)
+        M >= 1 ||
+            throw(
+            PVADomainError(
+                :max_rejections, max_rejections,
+                "max_rejections must be >= 1"
+            )
+        )
+        runner = _PVARiskCRNRunner{EcoEvoPVAModel, typeof(n0)}(
+            n0, Int(horizon), Int(n_reps),
+            Float64(quasi_extinction_threshold),
+            method, rf, M, seed
+        )
+        return _pva_elasticity_ecoevo_loop(eco, runner, δ)
+    end
+end
+
+function _pva_elasticity_ecoevo_loop(eco::EcoEvoPVAModel, runner, δ::Float64)
     base_res = runner(eco)
     m = eco.demography
 

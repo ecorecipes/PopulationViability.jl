@@ -20,8 +20,9 @@ eradication stopping rules in Julia 1.13.
   combining Multinomial/Binomial survival, Poisson reproduction, correlated & AR(1)
   autocorrelated environmental noise, catastrophes, density dependence (`:none`,
   `:ceiling`, `:ricker`, `:beverton_holt`, `:theta_logistic`), weak and strong Allee
-  effects, Monte Carlo viability trajectories (`simulate_pva`), and Common Random Numbers
-  vital-rate elasticity (`pva_elasticity`).
+  effects, Monte Carlo viability trajectories (`simulate_pva`), variance-reduced
+  forced-survival and exact PGF extinction-risk estimation (`estimate_extinction_risk`),
+  and Common Random Numbers vital-rate elasticity (`pva_elasticity`).
 - **Minimum Viable Population & IUCN Criterion E**: monotone CRN bisection
   (`minimum_viable_population`) and quantitative IUCN Red List v3.1 Criterion E
   assessment (`iucn_criterion_e`).

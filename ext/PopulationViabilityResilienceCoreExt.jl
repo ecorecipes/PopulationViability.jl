@@ -8,8 +8,8 @@ bridging `PopulationViability.jl` to `ResilienceCore.jl`.
 """
 module PopulationViabilityResilienceCoreExt
 
-using PopulationViability: AssistedGeneFlowResult, DennisPVAFit, ExtinctionVortexResult,
-    GeneticRescuePolicyResult, IUCNCriterionEResult, MVPResult,
+using PopulationViability: AssistedGeneFlowResult, DennisPVAFit, ExtinctionRiskEstimate,
+    ExtinctionVortexResult, GeneticRescuePolicyResult, IUCNCriterionEResult, MVPResult,
     PVADomainError, PVAResult, QuasiExtinctionCDF,
     ReganStoppingResult, RoutStoppingResult, StateSpacePVAFit,
     TranslocationResult
@@ -58,6 +58,90 @@ function ResilienceCore.coarsening_bound(
         :bound_method => tag,
         :final_extinction_prob => res.final_extinction_prob,
         :final_extinction_ci => res.final_extinction_ci
+    )
+    return coarsening_bound(
+        fine_model, coarse_model, eb; metric = :tv, method = :surrogate,
+        witness, note = msg
+    )
+end
+
+function ResilienceCore.coarsening_bound(
+        est::ExtinctionRiskEstimate; confidence::Real = 0.95,
+        method::Symbol = :empirical_bernstein,
+        fine_model::Symbol = :true_stochastic_pva,
+        coarse_model::Symbol = :rb_pva,
+        note::AbstractString = ""
+    )
+    c = Float64(confidence)
+    (isfinite(c) && 0.0 < c < 1.0) ||
+        throw(PVADomainError(:confidence, confidence, "confidence must lie in (0, 1)"))
+    if method === :clopper_pearson
+        throw(
+            PVADomainError(
+                :method, method,
+                ":clopper_pearson is invalid for continuous Rao–Blackwellised ExtinctionRiskEstimate values (it assumes integer Binomial event counts); use :empirical_bernstein or :hoeffding"
+            )
+        )
+    elseif method === :dkw
+        throw(
+            PVADomainError(
+                :method, method,
+                ":dkw is invalid for continuous Rao–Blackwellised ExtinctionRiskEstimate values (it assumes empirical CDF step functions of i.i.d. hitting times); use :empirical_bernstein or :hoeffding"
+            )
+        )
+    elseif method !== :empirical_bernstein && method !== :hoeffding
+        throw(
+            PVADomainError(
+                :method, method,
+                "method must be :empirical_bernstein or :hoeffding for ExtinctionRiskEstimate"
+            )
+        )
+    end
+
+    δ = 1.0 - c
+    n = est.n_reps
+    v_hat = est.sample_var[end]
+    is_exact_pgf = est.method === :pgf && n == 1 && v_hat == 0.0
+
+    eb = if method === :empirical_bernstein
+        if is_exact_pgf
+            0.0
+        else
+            (n >= 2 && isfinite(v_hat) && v_hat >= 0.0) ||
+                throw(
+                PVADomainError(
+                    :n_reps, n,
+                    ":empirical_bernstein requires n_reps >= 2 with finite sample variance (or deterministic exact :pgf)"
+                )
+            )
+            log_term = log(2.0 / δ)
+            min(
+                1.0,
+                sqrt(2.0 * v_hat * log_term / n) + (7.0 * log_term) / (3.0 * (n - 1))
+            )
+        end
+    else # :hoeffding
+        _dkw_hoeffding_eps(n, c)
+    end
+
+    msg = isempty(note) ?
+        (
+            is_exact_pgf && method === :empirical_bernstein ?
+            "Exact deterministic-environment PGF extinction probability (horizon=$(est.horizon)): eps=0.0" :
+            "Rao–Blackwellised extinction-risk $(method) error bound at $(round(100 * c; digits = 1))% " *
+            "confidence (estimator=:$(est.method), n_reps=$(n), horizon=$(est.horizon)): eps=$(round(eb; digits = 6))"
+        ) :
+        String(note)
+    witness = Dict{Symbol, Any}(
+        :estimator => est.method,
+        :n_reps => n,
+        :horizon => est.horizon,
+        :confidence => c,
+        :bound_method => method,
+        :sample_var => v_hat,
+        :final_extinction_prob => est.final_extinction_prob,
+        :final_extinction_se => est.final_extinction_se,
+        :exact_pgf => is_exact_pgf
     )
     return coarsening_bound(
         fine_model, coarse_model, eb; metric = :tv, method = :surrogate,
@@ -491,10 +575,44 @@ function ResilienceCore.derivation_events(
     ]
 end
 
+function ResilienceCore.derivation_events(
+        est::ExtinctionRiskEstimate;
+        model_name::Symbol = :rb_pva
+    )
+    bound_method = (est.n_reps >= 2 || (est.method === :pgf && est.sample_var[end] == 0.0)) ?
+        :empirical_bernstein : :hoeffding
+    cb = coarsening_bound(est; method = bound_method)
+    return DerivationEvent[
+        DerivationEvent(
+            :approximate, :rb_extinction_estimation;
+            inputs = Symbol[:mechanistic_pva_model],
+            witness = cb.witness,
+            verification = :checked_runtime,
+            error_bound = cb.error_bound,
+            note = cb.note
+        ),
+        DerivationEvent(
+            :derive, model_name;
+            inputs = Symbol[:rb_extinction_estimation],
+            witness = Dict{Symbol, Any}(
+                :method => est.method,
+                :horizon => est.horizon,
+                :n_reps => est.n_reps,
+                :final_extinction_prob => est.final_extinction_prob,
+                :final_extinction_se => est.final_extinction_se,
+                :mean_rejections => est.mean_rejections,
+                :roulette_terminations => est.roulette_terminations
+            ),
+            verification = :checked_runtime,
+            note = "Rao–Blackwellised PVA (method=:$(est.method), P_ext($(est.horizon))=$(round(est.final_extinction_prob; digits = 4)), n_reps=$(est.n_reps))"
+        ),
+    ]
+end
+
 const _LEDGER_TYPES = Union{
-    AssistedGeneFlowResult, DennisPVAFit, ExtinctionVortexResult,
-    GeneticRescuePolicyResult, IUCNCriterionEResult, MVPResult,
-    PVAResult, QuasiExtinctionCDF, ReganStoppingResult,
+    AssistedGeneFlowResult, DennisPVAFit, ExtinctionRiskEstimate,
+    ExtinctionVortexResult, GeneticRescuePolicyResult, IUCNCriterionEResult,
+    MVPResult, PVAResult, QuasiExtinctionCDF, ReganStoppingResult,
     RoutStoppingResult, StateSpacePVAFit, TranslocationResult,
 }
 

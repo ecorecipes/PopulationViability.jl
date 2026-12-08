@@ -9,6 +9,7 @@
 """
     PVAScenarioProblem(model, parameters; n0, horizon=50,
                        quasi_extinction_threshold=1, n_reps=1,
+                       risk_estimator=:indicator,
                        action_effect=(m, θ, a) -> m, action=no_intervention)
 
 Immutable population viability decision-simulation problem implementing the
@@ -22,6 +23,12 @@ Immutable population viability decision-simulation problem implementing the
   demography, initial abundance, and management cost.
 - `n_reps::Int = 1`: internal trajectories per `simulate` call (default `1` so
   `DecisionAnalysis.outcomes` controls outer replicates with Common Random Numbers).
+- `risk_estimator::Symbol = :indicator`: when `:indicator` (default), `outcome` emits
+  standard Monte Carlo `:extinction_risk` and `:persistence`; when set to
+  `:forced_survival`, `:last_step`, or `:pgf`, `simulate` also evaluates
+  [`estimate_extinction_risk`](@ref) under paired CRN and `outcome` appends
+  `:extinction_risk_conditional` and `:persistence_conditional` alongside unchanged
+  `:extinction_risk` and `:persistence`.
 """
 struct PVAScenarioProblem{M <: Union{StochasticPVAModel, EcoEvoPVAModel}, P <: NamedTuple, N, F, A}
     model::M
@@ -30,11 +37,13 @@ struct PVAScenarioProblem{M <: Union{StochasticPVAModel, EcoEvoPVAModel}, P <: N
     horizon::Int
     quasi_extinction_threshold::Float64
     n_reps::Int
+    risk_estimator::Symbol
     action_effect::F
     action::A
     function PVAScenarioProblem(
             model::M, parameters::P; n0::N, horizon::Integer = 50,
             quasi_extinction_threshold::Real = 1, n_reps::Integer = 1,
+            risk_estimator::Symbol = :indicator,
             action_effect::F = (m, _, _) -> m,
             action::A = no_intervention
         ) where {
@@ -49,7 +58,16 @@ struct PVAScenarioProblem{M <: Union{StochasticPVAModel, EcoEvoPVAModel}, P <: N
         R = Int(n_reps)
         R >= 1 || throw(PVADomainError(:n_reps, n_reps, "n_reps must be >= 1"))
         nx = _check_nonneg(quasi_extinction_threshold, :quasi_extinction_threshold)
-        return new{M, P, N, F, A}(model, parameters, n0, H, nx, R, action_effect, action)
+        risk_estimator in VALID_RISK_METHODS ||
+            throw(
+            PVADomainError(
+                :risk_estimator, risk_estimator,
+                "risk_estimator must be one of $(VALID_RISK_METHODS)"
+            )
+        )
+        return new{M, P, N, F, A}(
+            model, parameters, n0, H, nx, R, risk_estimator, action_effect, action
+        )
     end
 end
 
@@ -58,8 +76,8 @@ function EcologicalInterfaces.with_parameters(prob::PVAScenarioProblem, θ::Name
     return PVAScenarioProblem(
         prob.model, merged; n0 = prob.n0, horizon = prob.horizon,
         quasi_extinction_threshold = prob.quasi_extinction_threshold,
-        n_reps = prob.n_reps, action_effect = prob.action_effect,
-        action = prob.action
+        n_reps = prob.n_reps, risk_estimator = prob.risk_estimator,
+        action_effect = prob.action_effect, action = prob.action
     )
 end
 
@@ -68,8 +86,8 @@ function EcologicalInterfaces.apply_action(prob::PVAScenarioProblem, ::NoInterve
         prob.model, prob.parameters; n0 = prob.n0,
         horizon = prob.horizon,
         quasi_extinction_threshold = prob.quasi_extinction_threshold,
-        n_reps = prob.n_reps, action_effect = prob.action_effect,
-        action = no_intervention
+        n_reps = prob.n_reps, risk_estimator = prob.risk_estimator,
+        action_effect = prob.action_effect, action = no_intervention
     )
 end
 
@@ -78,7 +96,8 @@ function EcologicalInterfaces.apply_action(prob::PVAScenarioProblem, action)
         prob.model, prob.parameters; n0 = prob.n0,
         horizon = prob.horizon,
         quasi_extinction_threshold = prob.quasi_extinction_threshold,
-        n_reps = prob.n_reps, action_effect = prob.action_effect, action
+        n_reps = prob.n_reps, risk_estimator = prob.risk_estimator,
+        action_effect = prob.action_effect, action
     )
 end
 
@@ -96,23 +115,56 @@ function EcologicalInterfaces.simulate(
         n0_eff = prob.n0
         cost_eff = 0.0
     end
-    res = simulate_pva(
-        m_eff; n0 = n0_eff, horizon = prob.horizon, n_reps = prob.n_reps,
-        quasi_extinction_threshold = prob.quasi_extinction_threshold, rng
-    )
-    return (; pva = res, cost = cost_eff, action = prob.action)
+    if prob.risk_estimator === :indicator
+        res = simulate_pva(
+            m_eff; n0 = n0_eff, horizon = prob.horizon, n_reps = prob.n_reps,
+            quasi_extinction_threshold = prob.quasi_extinction_threshold, rng
+        )
+        return (; pva = res, risk_estimate = nothing, cost = cost_eff, action = prob.action)
+    else
+        seed = rand(rng, UInt64)
+        res = simulate_pva(
+            m_eff; n0 = n0_eff, horizon = prob.horizon, n_reps = prob.n_reps,
+            quasi_extinction_threshold = prob.quasi_extinction_threshold,
+            rng = Xoshiro(seed)
+        )
+        rb = estimate_extinction_risk(
+            m_eff; n0 = n0_eff, horizon = prob.horizon, n_reps = prob.n_reps,
+            quasi_extinction_threshold = prob.quasi_extinction_threshold,
+            method = prob.risk_estimator, rng = Xoshiro(seed)
+        )
+        return (; pva = res, risk_estimate = rb, cost = cost_eff, action = prob.action)
+    end
 end
 
-function EcologicalInterfaces.outcome(::PVAScenarioProblem, sol::NamedTuple)
-    pva = sol.pva
+function _pva_outcome(pva::PVAResult, ::Nothing, cost::Float64)
     p_ext = pva.final_extinction_prob
     ab = pva.mean_abundance[end]
     rs = isfinite(pva.stochastic_growth_rate) ? pva.stochastic_growth_rate : 0.0
     return (;
         persistence = 1.0 - p_ext, extinction_risk = p_ext, final_abundance = ab,
         log_abundance = log1p(max(0.0, ab)), stochastic_growth_rate = rs,
-        cost = Float64(sol.cost),
+        cost,
     )
+end
+
+function _pva_outcome(pva::PVAResult, rb::ExtinctionRiskEstimate, cost::Float64)
+    p_ext = pva.final_extinction_prob
+    p_rb = rb.final_extinction_prob
+    ab = pva.mean_abundance[end]
+    rs = isfinite(pva.stochastic_growth_rate) ? pva.stochastic_growth_rate : 0.0
+    return (;
+        persistence = 1.0 - p_ext, extinction_risk = p_ext,
+        persistence_conditional = 1.0 - p_rb,
+        extinction_risk_conditional = p_rb, final_abundance = ab,
+        log_abundance = log1p(max(0.0, ab)), stochastic_growth_rate = rs,
+        cost,
+    )
+end
+
+function EcologicalInterfaces.outcome(::PVAScenarioProblem, sol::NamedTuple)
+    rb = haskey(sol, :risk_estimate) ? sol.risk_estimate : nothing
+    return _pva_outcome(sol.pva, rb, Float64(sol.cost))
 end
 
 """
@@ -325,8 +377,9 @@ end
 Construct a typed `PVAUtil <: EcologicalInterfaces.AbstractUtility` mapping a PVA or
 translocation outcome `NamedTuple` to a scalar decision utility for `DecisionAnalysis.jl`.
 
-Supported metrics: `:persistence`, `:extinction_risk` (negated), `:metapopulation_persistence`,
-`:final_abundance`, `:log_abundance`, `:net_benefit` (`benefit_weight * persistence - cost_weight * cost`),
+Supported metrics: `:persistence`, `:extinction_risk` (negated), `:persistence_conditional`,
+`:extinction_risk_conditional` (negated), `:metapopulation_persistence`, `:final_abundance`,
+`:log_abundance`, `:net_benefit` (`benefit_weight * persistence - cost_weight * cost`),
 `:weighted` (with `weights`), or `:custom` (with `fn`).
 
 Requires `using DecisionAnalysis` (extension `PopulationViabilityDecisionAnalysisExt`).
@@ -463,6 +516,19 @@ function Tables.rows(r::PVAResult)
             mean_abundance = r.mean_abundance[i], median_abundance = r.median_abundance[i],
             mean_inbreeding = mi[i],
         ) for i in eachindex(r.times)
+    ]
+end
+
+Tables.istable(::Type{ExtinctionRiskEstimate}) = true
+Tables.rowaccess(::Type{ExtinctionRiskEstimate}) = true
+function Tables.rows(r::ExtinctionRiskEstimate)
+    return [
+        (;
+            time = i - 1,
+            extinction_prob = r.extinction_prob[i],
+            extinction_se = r.extinction_se[i],
+            sample_var = r.sample_var[i],
+        ) for i in eachindex(r.extinction_prob)
     ]
 end
 
@@ -674,6 +740,27 @@ function Base.show(io::IO, ::MIME"text/plain", r::PVAResult)
         ", median N = ", _fmt_num(r.median_abundance[end]; digits = 2),
         ", mean T_ext = ", _fmt_num(r.mean_time_to_extinction; digits = 2)
     )
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", r::ExtinctionRiskEstimate)
+    println(
+        io, "ExtinctionRiskEstimate (method = :", r.method, ", horizon = ", r.horizon,
+        ", n_reps = ", r.n_reps, ", nx = ",
+        _fmt_num(r.quasi_extinction_threshold; digits = 1), "):"
+    )
+    println(
+        io, "  P_ext(T) = ", _fmt_num(r.final_extinction_prob; digits = 6),
+        " (SE ", _fmt_num(r.final_extinction_se; digits = 6),
+        ", sample_var = ", _fmt_num(r.sample_var[end]; digits = 6), ")"
+    )
+    if r.method === :forced_survival
+        println(
+            io, "  mean_rejections = ", _fmt_num(r.mean_rejections; digits = 3),
+            ", roulette_terminations = ", r.roulette_terminations,
+            " (floor = ", r.roulette_floor, ")"
+        )
+    end
     return nothing
 end
 

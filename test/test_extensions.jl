@@ -159,6 +159,42 @@ using EcologicalMonitoring: DynamicOccupancyData, OccupancyData, fit_dynamic_occ
         @test u_c((; persistence = 0.9, cost = 0.2)) ≈ 0.8
         u_ext = pva_utility(:extinction_risk)
         @test u_ext((; extinction_risk = 0.25)) ≈ -0.25
+        u_ext_cond = pva_utility(:extinction_risk_conditional)
+        @test u_ext_cond((; extinction_risk_conditional = 0.25)) ≈ -0.25
+
+        # Opt-in risk_estimator on PVAScenarioProblem adds conditional risk columns alongside unchanged extinction_risk
+        sol_ind = simulate(prob; rng = Xoshiro(19))
+        out_ind = outcome(prob, sol_ind)
+        @test !haskey(out_ind, :extinction_risk_conditional)
+
+        prob_rb = PVAScenarioProblem(
+            base_m, (; survival = 0.76, catastrophe_prob = 0.04); n0 = 30,
+            horizon = 30, n_reps = 40, risk_estimator = :forced_survival,
+            action_effect = pva_action_fn
+        )
+        sol_rb = simulate(prob_rb; rng = Xoshiro(19))
+        out_rb = outcome(prob_rb, sol_rb)
+        @test haskey(out_rb, :extinction_risk)
+        @test haskey(out_rb, :extinction_risk_conditional)
+        @test haskey(out_rb, :persistence_conditional)
+        @test 0.0 <= out_rb.extinction_risk_conditional <= 1.0
+        @test isapprox(
+            out_rb.persistence_conditional, 1.0 - out_rb.extinction_risk_conditional;
+            atol = 1.0e-14
+        )
+        dp_rb = pva_decision_problem(
+            prob_rb,
+            [
+                :bau => no_intervention,
+                :predator_control => :predator_control,
+                :habitat_restore => :habitat_restore,
+            ];
+            draws, replicates = 1, seed = 7, baseline = :bau
+        )
+        @test dp_rb isa DecisionProblem
+        @test first_choice(decide(dp_rb, MaxExpectedUtility())) in
+            (:bau, :predator_control, :habitat_restore)
+        @test evpi(dp_rb) >= -1.0e-12
 
         # Translocation decision problem
         rec_m = StochasticPVAModel(;
@@ -249,6 +285,44 @@ using EcologicalMonitoring: DynamicOccupancyData, OccupancyData, fit_dynamic_occ
             atol = 1.0e-12
         )
 
+        # Certified Maurer-Pontil empirical-Bernstein and Hoeffding bounds on ExtinctionRiskEstimate
+        est_fs = estimate_extinction_risk(
+            m; n0 = 40, horizon = 30, n_reps = 500,
+            quasi_extinction_threshold = 1, method = :forced_survival, rng = Xoshiro(3)
+        )
+        cb_eb = coarsening_bound(est_fs; confidence = 0.95, method = :empirical_bernstein)
+        cb_h_rb = coarsening_bound(est_fs; confidence = 0.95, method = :hoeffding)
+        @test cb_eb isa CoarseningBound
+        @test cb_eb.metric === :tv
+        log_t = log(2.0 / 0.05)
+        expected_eb = min(
+            1.0,
+            sqrt(2.0 * est_fs.sample_var[end] * log_t / 500) + (7.0 * log_t) / (3.0 * 499)
+        )
+        @test isapprox(cb_eb.error_bound, expected_eb; atol = 1.0e-12)
+        @test isapprox(cb_h_rb.error_bound, sqrt(log_t / 1000.0); atol = 1.0e-12)
+        # Empirical-Bernstein exploits low variance of forced-survival to beat Hoeffding!
+        @test cb_eb.error_bound < cb_h_rb.error_bound
+
+        # Deterministic exact :pgf (n == 1) certifies exact 0.0 error bound
+        m_det_pgf = StochasticPVAModel(; survival = 0.7, fecundity = 0.4)
+        est_det_pgf = estimate_extinction_risk(
+            m_det_pgf; n0 = 3, horizon = 10, quasi_extinction_threshold = 0, method = :pgf
+        )
+        cb_pgf = coarsening_bound(est_det_pgf; confidence = 0.95, method = :empirical_bernstein)
+        @test cb_pgf.error_bound == 0.0
+
+        # Stochastic n == 1 cannot use :empirical_bernstein
+        est_n1 = estimate_extinction_risk(
+            m; n0 = 40, horizon = 10, n_reps = 1, method = :forced_survival, rng = Xoshiro(3)
+        )
+        @test_throws PVADomainError coarsening_bound(est_n1; method = :empirical_bernstein)
+
+        # Explicitly reject invalid :clopper_pearson and :dkw on continuous RB estimates
+        @test_throws PVADomainError coarsening_bound(est_fs; method = :clopper_pearson)
+        @test_throws PVADomainError coarsening_bound(est_fs; method = :dkw)
+        @test_throws PVADomainError coarsening_bound(est_fs; method = :unknown)
+
         # Provenance events & ModelLedgers across result types
         years = collect(1:20)
         counts = [50.0 * exp(0.02 * t + 0.05 * sin(t)) for t in years]
@@ -275,7 +349,7 @@ using EcologicalMonitoring: DynamicOccupancyData, OccupancyData, fit_dynamic_occ
             rng = Xoshiro(5)
         )
 
-        for obj in (dfit, ssfit, cdf_b, res, mvp, iucn, reg, rt, agf, evx, grp, tr)
+        for obj in (dfit, ssfit, cdf_b, res, est_fs, est_det_pgf, mvp, iucn, reg, rt, agf, evx, grp, tr)
             evs = derivation_events(obj)
             @test !isempty(evs)
             @test all(e -> e isa DerivationEvent, evs)

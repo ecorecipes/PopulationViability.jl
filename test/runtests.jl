@@ -21,6 +21,7 @@ using Tables: Tables
     include("test_errors.jl")
     include("test_count_pva.jl")
     include("test_mechanistic_pva.jl")
+    include("test_extinction_risk.jl")
     include("test_genetics.jl")
     include("test_mvp_iucn.jl")
     include("test_recovery_eradication.jl")

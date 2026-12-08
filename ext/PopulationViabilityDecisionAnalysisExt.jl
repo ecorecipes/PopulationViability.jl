@@ -75,6 +75,15 @@ function (u::PVAUtil)(o::NamedTuple)
             )
         )
         return -u.scale * Float64(o.extinction_risk)
+    elseif u.metric === :extinction_risk_conditional
+        haskey(o, :extinction_risk_conditional) ||
+            throw(
+            PVADomainError(
+                :outcome, :extinction_risk_conditional,
+                "outcome tuple missing :extinction_risk_conditional (set risk_estimator = :forced_survival, :last_step, or :pgf on PVAScenarioProblem)"
+            )
+        )
+        return -u.scale * Float64(o.extinction_risk_conditional)
     else
         haskey(o, u.metric) ||
             throw(
@@ -175,7 +184,8 @@ end
 
 function _pva_decision_problem(
         prob::PVAScenarioProblem, actions; draws = nothing,
-        utility::AbstractUtility = _pva_utility(:persistence),
+        utility::AbstractUtility = prob.risk_estimator === :indicator ?
+            _pva_utility(:persistence) : _pva_utility(:persistence_conditional),
         replicates::Integer = 1, seed::Integer = 1, baseline = nothing,
         feasible = nothing
     )

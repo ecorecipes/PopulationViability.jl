@@ -54,7 +54,7 @@ using LinearAlgebra: Diagonal, I, Symmetric, cholesky, eigen, eigvals, issuccess
 using Logging: @warn
 using Optim: Optim
 using Random: AbstractRNG, Xoshiro
-using SpecialFunctions: erfc, erfcx
+using SpecialFunctions: erfc, erfcx, logfactorial
 using Statistics: cor, mean, median, quantile, std
 using Tables: Tables
 
@@ -66,8 +66,9 @@ export DennisPVAFit, QuasiExtinctionCDF, StateSpacePVAFit
 export fit_dennis_pva, quasi_extinction_prob, quasi_extinction_cdf, fit_state_space_pva
 
 # Mechanistic stochastic PVA
-export StochasticPVAModel, PVAResult, PVAElasticityResult
-export deterministic_growth_rate, stable_stage_distribution, simulate_pva, pva_elasticity
+export StochasticPVAModel, PVAResult, ExtinctionRiskEstimate, PVAElasticityResult
+export deterministic_growth_rate, stable_stage_distribution, simulate_pva,
+    estimate_extinction_risk, pva_elasticity
 
 # Conservation genetics & eco-evolutionary extinction vortex
 export LETHAL_EQUIVALENTS_JUVENILE, LETHAL_EQUIVALENTS_TOTAL

@@ -300,6 +300,7 @@ end
 """
     iucn_criterion_e(prob_cr, prob_en, prob_vu; generation_length=1.0) -> IUCNCriterionEResult
     iucn_criterion_e(pva::PVAResult; generation_length=1.0) -> IUCNCriterionEResult
+    iucn_criterion_e(est::ExtinctionRiskEstimate; generation_length=1.0) -> IUCNCriterionEResult
     iucn_criterion_e(cdf::QuasiExtinctionCDF; generation_length=1.0) -> IUCNCriterionEResult
     iucn_criterion_e(fit::Union{DennisPVAFit,StateSpacePVAFit};
                      generation_length=1.0, n0=..., nx=1.0) -> IUCNCriterionEResult
@@ -331,34 +332,48 @@ function iucn_criterion_e(
     return IUCNCriterionEResult(cat, g, t_cr, t_en, t_vu, p_cr, p_en, p_vu, crit)
 end
 
-function iucn_criterion_e(pva::PVAResult; generation_length::Real = 1.0)
+function _iucn_criterion_e_curve(
+        ext_prob::Vector{Float64}, horizon::Int, generation_length::Real,
+        type_label::AbstractString
+    )
     g, t_cr, t_en, t_vu = _iucn_e_horizons(generation_length)
     idx_cr = ceil(Int, t_cr) + 1
     idx_en = ceil(Int, t_en) + 1
     idx_vu = ceil(Int, t_vu) + 1
-    n_t = length(pva.extinction_prob)
-    if idx_cr <= n_t && pva.extinction_prob[idx_cr] >= 0.5
-        p_cr = pva.extinction_prob[idx_cr]
-        p_en = idx_en <= n_t ? pva.extinction_prob[idx_en] : NaN
-        p_vu = idx_vu <= n_t ? pva.extinction_prob[idx_vu] : NaN
+    n_t = length(ext_prob)
+    if idx_cr <= n_t && ext_prob[idx_cr] >= 0.5
+        p_cr = ext_prob[idx_cr]
+        p_en = idx_en <= n_t ? ext_prob[idx_en] : NaN
+        p_vu = idx_vu <= n_t ? ext_prob[idx_vu] : NaN
         return IUCNCriterionEResult(:CR, g, t_cr, t_en, t_vu, p_cr, p_en, p_vu, "E")
     end
-    if idx_en <= n_t && pva.extinction_prob[idx_en] >= 0.2
-        p_cr = pva.extinction_prob[idx_cr]
-        p_en = pva.extinction_prob[idx_en]
-        p_vu = idx_vu <= n_t ? pva.extinction_prob[idx_vu] : NaN
+    if idx_en <= n_t && ext_prob[idx_en] >= 0.2
+        p_cr = ext_prob[idx_cr]
+        p_en = ext_prob[idx_en]
+        p_vu = idx_vu <= n_t ? ext_prob[idx_vu] : NaN
         return IUCNCriterionEResult(:EN, g, t_cr, t_en, t_vu, p_cr, p_en, p_vu, "E")
     end
     n_t >= idx_vu ||
         throw(
         PVADomainError(
-            :horizon, pva.horizon,
-            "PVAResult horizon must be >= 100 years to evaluate IUCN Criterion E (VU requires 100-year horizon)"
+            :horizon, horizon,
+            "$(type_label) horizon must be >= 100 years to evaluate IUCN Criterion E (VU requires 100-year horizon)"
         )
     )
     return iucn_criterion_e(
-        pva.extinction_prob[idx_cr], pva.extinction_prob[idx_en],
-        pva.extinction_prob[idx_vu]; generation_length = g
+        ext_prob[idx_cr], ext_prob[idx_en], ext_prob[idx_vu]; generation_length = g
+    )
+end
+
+function iucn_criterion_e(pva::PVAResult; generation_length::Real = 1.0)
+    return _iucn_criterion_e_curve(
+        pva.extinction_prob, pva.horizon, generation_length, "PVAResult"
+    )
+end
+
+function iucn_criterion_e(est::ExtinctionRiskEstimate; generation_length::Real = 1.0)
+    return _iucn_criterion_e_curve(
+        est.extinction_prob, est.horizon, generation_length, "ExtinctionRiskEstimate"
     )
 end
 

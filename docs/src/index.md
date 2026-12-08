@@ -23,7 +23,9 @@ eradication stopping rules for the `ecorecipes` Julia 1.13 ecosystem.
      noise, catastrophes, density dependence (`:none`, `:ceiling`, `:ricker`,
      `:beverton_holt`, `:theta_logistic`), and weak or strong Allee effects.
    - Common Random Numbers Monte Carlo simulation ([`simulate_pva`](@ref)) with exact
-     Clopper–Pearson confidence intervals and vital-rate elasticity analysis
+     Clopper–Pearson confidence intervals, variance-reduced forced-survival and exact
+     multitype PGF extinction-risk estimation ([`estimate_extinction_risk`](@ref),
+     [`ExtinctionRiskEstimate`](@ref)), and vital-rate elasticity analysis
      ([`pva_elasticity`](@ref)).
 3. **Minimum Viable Population & IUCN Criterion E** (`src/mvp_iucn.jl`):
    - Monotone CRN bisection for mechanistic models and exact analytical inversion for
@@ -58,8 +60,9 @@ optional weak-dependency extensions when loaded via `using`:
   [`translocation_decision_problem`](@ref) wrap viability and translocation scenarios into
   `DecisionProblem`s with full EVPI/EVPPI and minimax-regret analysis.
 - `ResilienceCore.jl`: `coarsening_bound` emits certified Dvoretzky–Kiefer–Wolfowitz,
-  Hoeffding, Clopper–Pearson, and diffusion-approximation `CoarseningBound`s, while
-  `derivation_events` and `derivation_ledger` emit structured provenance trails.
+  Hoeffding, Clopper–Pearson, Maurer–Pontil empirical-Bernstein, and
+  diffusion-approximation `CoarseningBound`s, while `derivation_events` and
+  `derivation_ledger` emit structured provenance trails.
 - `EcologicalMonitoring.jl`: [`eradication_stopping_from_occupancy`](@ref) feeds fitted
   single-season, dynamic, and multiscale eDNA occupancy models directly into Regan and
   Rout eradication stopping rules.
