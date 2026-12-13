@@ -264,12 +264,13 @@ under inbreeding coefficient `F ∈ [0, 1]` and exponent `B >= 0`:
 w(F) = \\exp(-B \\cdot F).
 ```
 
-Defaults to `B = LETHAL_EQUIVALENTS_JUVENILE` (`6.29`) for backward compatibility. Note that
-O'Grady et al. (2006) report *diploid* lethal equivalents ``2B = 6.29``; when applying the
-strict Morton–Crow–Muller haploid-gamete parameterization, pass
-`B = haploid_lethal_equivalents(two_B)` (e.g. `3.145`).
+Defaults to `B = haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE)` (`3.145`), the
+Morton–Crow–Muller per-gamete lethal equivalents corresponding to O'Grady et al. (2006)'s
+median diploid `2B = 6.29` for juvenile survival.
 """
-function inbreeding_depression_factor(F::Real, B::Real = LETHAL_EQUIVALENTS_JUVENILE)
+function inbreeding_depression_factor(
+        F::Real, B::Real = haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE)
+    )
     f = _check_prob(F, :F; errtype = GeneticsDomainError)
     b = _check_nonneg(B, :B; errtype = GeneticsDomainError)
     return exp(-b * f)
@@ -295,7 +296,8 @@ struct GeneticRescueResult
 end
 
 """
-    genetic_rescue_effect(F::Real, m::Real; B=LETHAL_EQUIVALENTS_JUVENILE,
+    genetic_rescue_effect(F::Real, m::Real;
+                          B=haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE),
                           outbreeding_penalty=0.0) -> GeneticRescueResult
 
 Evaluate the single-generation effect of introducing a migrant fraction `m ∈ [0, 1]` from
@@ -311,7 +313,7 @@ where ``2 m (1 - m)`` is the Hardy–Weinberg fraction of ``F_1`` resident–mig
 experiencing outbreeding penalty ``\\delta_{\\text{out}} \\in [0, 1)``.
 """
 function genetic_rescue_effect(
-        F::Real, m::Real; B::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        F::Real, m::Real; B::Real = haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE),
         outbreeding_penalty::Real = 0.0
     )
     f = _check_prob(F, :F; errtype = GeneticsDomainError)
@@ -337,7 +339,7 @@ end
 
 """
     EcoEvoPVAModel(demography::StochasticPVAModel;
-                   lethal_equivalents_survival=LETHAL_EQUIVALENTS_JUVENILE,
+                   lethal_equivalents_survival=haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE),
                    lethal_equivalents_fecundity=0.0,
                    ne_nc_ratio=0.2,
                    generation_length=1.0,
@@ -374,7 +376,7 @@ end
 
 function EcoEvoPVAModel(
         demography::StochasticPVAModel;
-        lethal_equivalents_survival::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        lethal_equivalents_survival::Real = haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE),
         lethal_equivalents_fecundity::Real = 0.0,
         ne_nc_ratio::Real = 0.2,
         generation_length::Real = 1.0,

@@ -84,16 +84,17 @@ end
 """
     moving_optimum_critical_speed(model::MovingOptimumPVAModel) -> Float64
 
-Deterministic critical speed of environmental optimum shift
+Deterministic critical speed of environmental optimum shift consistent with the Gaussian
+stabilizing-selection response ``\\Delta \\bar{z} = \\frac{V_A}{\\omega^2 + V_P} (\\theta - \\bar{z})``:
 ```math
-|c_{\\text{crit}}| = \\frac{V_{A,0}}{\\omega^2} \\sqrt{\\max(0, 2 r_{\\max} \\omega^2 - V_{P,0})},
+|c_{\\text{crit}}| = \\frac{V_{A,0}}{\\omega^2 + V_{P,0}} \\sqrt{\\max(0, 2 r_{\\max} \\omega^2 - V_{P,0})},
 ```
 with ``V_{P,0} = V_{A,0} + V_E``.
 """
 function moving_optimum_critical_speed(m::MovingOptimumPVAModel)
     vp = m.V_A0 + m.V_E
     disc = 2.0 * m.r_max * m.omega2 - vp
-    return disc > 0.0 ? (m.V_A0 / m.omega2) * sqrt(disc) : 0.0
+    return disc > 0.0 ? (m.V_A0 / (m.omega2 + vp)) * sqrt(disc) : 0.0
 end
 
 """
@@ -813,16 +814,9 @@ function EcologicalInterfaces.evaluate_resilience(
         model::MovingOptimumPVAModel
     )
     vp = model.V_A0 + model.V_E
-    base = evaluate_resilience(
-        def,
-        (;
-            r_max = model.r_max, omega2 = model.omega2, V_P = vp,
-            V_A = model.V_A0,
-        )
-    )
-    c_crit = base.value
+    c_crit = moving_optimum_critical_speed(model)
     speed = abs(model.optimum_speed)
-    steady_lag = model.V_A0 > 0.0 ? speed * model.omega2 / model.V_A0 : Inf
+    steady_lag = model.V_A0 > 0.0 ? speed * (model.omega2 + vp) / model.V_A0 : Inf
     return ResilienceEstimate(
         c_crit, def, :critical_speed;
         metadata = (;

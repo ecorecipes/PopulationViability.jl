@@ -185,7 +185,7 @@ struct ParametricInbreedingCoupling{D <: AbstractEffectiveSizeDefinition} <:
 end
 
 function ParametricInbreedingCoupling(;
-        lethal_equivalents_survival::Real = LETHAL_EQUIVALENTS_JUVENILE,
+        lethal_equivalents_survival::Real = haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE),
         lethal_equivalents_fecundity::Real = 0.0,
         ne_nc_ratio::Real = 0.2,
         ne_definition::Union{
