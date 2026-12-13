@@ -227,7 +227,7 @@ md_table(["Strategy", "Recipient P(est)", "Source P_ext", "Metapop P_ext",
 
 Next we wrap the translocation decision under ecological uncertainty
 (uncertain post-release acclimation survival
-$p_{\text{acc}} \in [0.45, 0.90]$ and recipient catastrophe frequency)
+$p_{\text{acc}} \in [0.30, 0.85]$ and recipient catastrophe frequency)
 into a `TranslocationScenarioProblem` and solve it live in
 `DecisionAnalysis.jl`:
 
@@ -257,7 +257,7 @@ end
 
 tprob = TranslocationScenarioProblem(rec_model, (; p_acc_direct=0.55, rec_cat=0.03);
                                      source_model=src_model, source_n0=65, recipient_n0=0,
-                                     horizon=35, n_reps=60,
+                                     horizon=35, n_reps=2000,
                                      strategy_effect=recovery_strategy)
 
 rng_d = Xoshiro(77)
@@ -290,14 +290,14 @@ md_table(["Strategy", "Expected Utility", "Max Regret", "Worst-Case Utility"], d
          digits=4)
 ```
 
-    Recommended: MaxEU = wild_direct, MinimaxRegret = wild_direct, Maximin = wild_direct, EVPI = 0.0129
+    Recommended: MaxEU = wild_direct, MinimaxRegret = no_release, Maximin = no_release, EVPI = 0.0033
 
 | Strategy            | Expected Utility | Max Regret | Worst-Case Utility |
 |:--------------------|-----------------:|-----------:|-------------------:|
-| `no_release`        |           0.9615 |     0.0533 |             0.8833 |
-| `wild_direct`       |           0.9638 |     0.0467 |             0.9367 |
-| `wild_headstart`    |             0.93 |       0.07 |               0.93 |
-| `ex_situ_headstart` |           0.8779 |     0.1367 |             0.8633 |
+| `no_release`        |            0.959 |      0.013 |              0.954 |
+| `wild_direct`       |           0.9617 |     0.0235 |             0.9375 |
+| `wild_headstart`    |           0.9288 |       0.04 |             0.9245 |
+| `ex_situ_headstart` |           0.8786 |       0.09 |             0.8735 |
 
 ``` julia
 t1 = plot(tr_none.recipient.times, tr_none.metapopulation_extinction_prob; color=:grey40,
@@ -317,6 +317,43 @@ png_figure(plot(t1, t2; layout=(1, 2), size=(880, 380)))
 ```
 
 ![](03_ecology_reintroduction_and_eradication_stopping_files/figure-commonmark/cell-7-output-1.png)
+
+Three features of Part 2 merit careful interpretation before acting on
+the decision table:
+
+1.  **Source harvest risk vs. metapopulation insurance.** In the direct
+    translocation table above, harvesting 12 wild individuals per year
+    for three years roughly triples the source population’s 40-year
+    extinction risk (from 0.07 under `no_release` to 0.208 under
+    `wild_direct` and `wild_headstart`), even though establishing a
+    second population reduces overall metapopulation extinction risk
+    from 0.07 to 0.012 (`wild_direct`) or 0.0 (`wild_headstart`).
+    Managers who weight source persistence separately from
+    metapopulation persistence would therefore view wild harvest more
+    cautiously than a pure metapopulation-persistence utility implies.
+2.  **Illustrative cost weights drive the ranking.** The net-benefit
+    objective (`benefit_weight = 1.0`, `cost_weight = 0.5`) penalises
+    the illustrative action costs (`0.0`, `0.06`, `0.14`, `0.24`) by
+    `0.00`, `0.03`, `0.07`, and `0.12` utility units. Although
+    `wild_headstart` and `ex_situ_headstart` achieve slightly higher
+    metapopulation persistence than `wild_direct`, those persistence
+    gains are smaller than their assumed cost penalties, placing
+    `wild_direct` first on expected utility (0.9617 vs. 0.959 for
+    `no_release`) while `wild_headstart` (0.9288) and
+    `ex_situ_headstart` (0.8786) trail behind.
+3.  **Monte Carlo precision, robustness, and EVPI.** Because the
+    expected-utility margin between `wild_direct` and `no_release` is
+    narrow (0.0027 utility units), we use `n_reps = 2000` replicates per
+    state (Monte Carlo SE $\approx 0.004$ per state and $\approx 0.001$
+    averaged across the 16 states) so the ranking is reproducible across
+    random seeds. Under this precision, `MaxExpectedUtility` selects
+    wild_direct, whereas both worst-case criteria (`MinimaxRegret` and
+    `Maximin`) choose no_release because in unfavourable states (low
+    acclimation survival and elevated catastrophe risk) wild harvest
+    incurs cost and source risk without guaranteeing recipient
+    establishment. The Expected Value of Perfect Information is modest
+    (`EVPI` = 0.0033), comparable in scale to the narrow gap between the
+    top two options.
 
 ## 3. Fidelity certification via `ResilienceCore.CoarseningBound`
 
