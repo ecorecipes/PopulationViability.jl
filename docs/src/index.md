@@ -5,6 +5,22 @@ Count-based, state-space, mechanistic, and eco-evolutionary **Population Viabili
 genetics, translocation and reintroduction modelling, and optimal invasive-species
 eradication stopping rules for the `ecorecipes` Julia 1.13 ecosystem.
 
+## Installation
+
+`PopulationViability.jl` requires Julia 1.13 or later. Install via [EcorecipesRegistry](https://github.com/ecorecipes/EcorecipesRegistry):
+
+```julia
+using Pkg
+Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git")
+Pkg.add("PopulationViability")
+```
+
+## Case Studies
+
+1. [Count-based diffusion PVA and state-space observation-error separation](tutorials/01_ecology_dennis1991_grizzly_and_statespace_pva.md)
+2. [The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E](tutorials/02_ecology_extinction_vortex_genetics_and_mvp.md)
+3. [Invasive eradication stopping rules and translocation decision analysis](tutorials/03_ecology_reintroduction_and_eradication_stopping.md)
+
 ## Key Capabilities
 
 1. **Count-Based Stochastic Diffusion & State-Space PVA** (`src/count_pva.jl`):

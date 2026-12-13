@@ -38,6 +38,16 @@ eradication stopping rules in Julia 1.13.
   weak-dependency bridges to `MatrixProjectionModels.jl`, `DecisionAnalysis.jl`,
   `ResilienceCore.jl`, and `EcologicalMonitoring.jl`.
 
+## Installation
+
+`PopulationViability.jl` requires Julia 1.13 or later. Install via [EcorecipesRegistry](https://github.com/ecorecipes/EcorecipesRegistry):
+
+```julia
+using Pkg
+Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git")
+Pkg.add("PopulationViability")
+```
+
 ## Quick Start
 
 ```julia
@@ -67,8 +77,13 @@ rt = rout_stopping_rule(0.5, 0.3, 0.90; target_confidence=0.95)
 
 ## Vignettes and Documentation
 
-Render the three executed ecological case-study vignettes once to Markdown, HTML, and PDF,
-sync into `docs/src/tutorials/`, and build the strict Documenter manual:
+Browse the [online documentation](https://ecorecipes.github.io/PopulationViability.jl/dev/) or read the three ecological case-study vignettes directly:
+
+1. [Count-based diffusion PVA and state-space observation-error separation](https://github.com/ecorecipes/PopulationViability.jl/blob/main/vignettes/01_ecology_dennis1991_grizzly_and_statespace_pva/01_ecology_dennis1991_grizzly_and_statespace_pva.md)
+2. [The extinction vortex: conservation genetics, stage-structured PVA, MVP, and IUCN Criterion E](https://github.com/ecorecipes/PopulationViability.jl/blob/main/vignettes/02_ecology_extinction_vortex_genetics_and_mvp/02_ecology_extinction_vortex_genetics_and_mvp.md)
+3. [Invasive eradication stopping rules and translocation decision analysis](https://github.com/ecorecipes/PopulationViability.jl/blob/main/vignettes/03_ecology_reintroduction_and_eradication_stopping/03_ecology_reintroduction_and_eradication_stopping.md)
+
+To run the vignettes locally, activate the `vignettes/` environment (`julia --project=vignettes -e 'using Pkg; Pkg.instantiate()'`). To re-render all three vignettes and rebuild the strict Documenter manual:
 
 ```sh
 julia +1.13 scripts/render_vignettes.jl
