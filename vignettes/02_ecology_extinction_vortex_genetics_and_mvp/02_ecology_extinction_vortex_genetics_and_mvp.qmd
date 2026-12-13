@@ -9,7 +9,7 @@ engine: julia
 
 Classical demographic PVA often omits inbreeding depression, yet O'Grady et al. (2006,
 *Biological Conservation* 133:42–51) demonstrated across wild vertebrates that realistic genetic
-loads — median diploid lethal equivalents $B \approx 6.29$ for juvenile survival to sexual
+loads — median diploid lethal equivalents $2B \approx 6.29$ (haploid $B = 3.145$) for juvenile survival to sexual
 maturity and $B \approx 12.3$ across total lifetime fitness — create a potent feedback loop
 between small population size, pedigree inbreeding accumulation, reduced vital rates, and
 accelerated extinction: the **extinction vortex** (Gilpin & Soulé 1986). Conversely, Frankham
@@ -54,8 +54,7 @@ md_table(["Demographic regime", "Mean Nc", "Effective Ne", "Ne / Nc"], ne_rows; 
 ```
 
 Over 15 generations at $N_e = 25$, Wright–Fisher inbreeding rises to $F_{15} = 1 - (1 - 1/50)^{15}
-\approx 0.262$, cutting juvenile survival under O'Grady et al.'s $B = 6.29$ lethal equivalents
-to $\exp(-6.29 \times 0.262) \approx 0.193$ of outbred baseline!
+\approx 0.262$, cutting juvenile survival under O'Grady et al.'s diploid $2B = 6.29$ (haploid $B = 3.145$; or $\exp(-6.29 \times 0.262) \approx 0.193$ if applying $B = 6.29$ per gamete as in the illustrative sensitivity sweep below — note `src/genetics.jl` uses `haploid_lethal_equivalents(6.29) == 3.145` by default in `Morton–Crow–Muller` $S = \exp(-B F)$)!
 
 ```{julia}
 traj_25 = inbreeding_trajectory(25.0, 15)
