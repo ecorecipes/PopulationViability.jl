@@ -322,9 +322,19 @@ end
         ne_definition = ProportionalEffectiveSize(0.3)
     )
     c_crit = moving_optimum_critical_speed(mo)
-    expected_ccrit = (0.6 / 4.0) * sqrt(2.0 * 0.4 * 4.0 - 1.0)
+    expected_ccrit = (0.6 / (4.0 + 1.0)) * sqrt(2.0 * 0.4 * 4.0 - 1.0)
     @test isapprox(c_crit, expected_ccrit; atol = 1.0e-12)
     @test mo.optimum_speed < c_crit
+
+    # PopulationViability-004 regression: default r_max=0.35, omega2=4, V_E=V_A=0.5 => c_crit ≈ 0.1342
+    mo_unsust = MovingOptimumPVAModel(;
+        r_max = 0.35, carrying_capacity = 200.0, omega2 = 4.0, V_E = 0.5,
+        V_A0 = 0.5, V_M = 0.0, optimum_speed = 0.15, env_sd = 0.0
+    )
+    @test isapprox(moving_optimum_critical_speed(mo_unsust), (0.5 / 5.0) * sqrt(1.8); atol = 1.0e-12)
+    cs_unsust = evaluate_resilience(CriticalSpeedResilience(), mo_unsust)
+    @test cs_unsust.metadata.sustainable == false
+    @test isapprox(cs_unsust.metadata.steady_lag, 0.15 * 5.0 / 0.5; atol = 1.0e-12)
 
     # CriticalSpeedResilience
     cs_est = evaluate_resilience(CriticalSpeedResilience(), mo)
@@ -412,14 +422,18 @@ end
     )
     @test rd_m.value >= 0.0 && rd_m.counterfactual !== nothing
 
-    # 13. Diploid-to-haploid lethal-equivalents helpers (backward-compatible defaults preserved)
+    # 13. Diploid-to-haploid lethal-equivalents helpers & haploid B defaults (PopulationViability-002/-003)
     @test haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE) ≈ 3.145 atol = 1.0e-12
     @test haploid_lethal_equivalents(LETHAL_EQUIVALENTS_TOTAL) ≈ 6.15 atol = 1.0e-12
     @test haploid_lethal_equivalents(0.0) == 0.0
     @test_throws GeneticsDomainError haploid_lethal_equivalents(-0.5)
 
+    @test inbreeding_depression_factor(0.25) ≈ exp(-3.145 * 0.25) atol = 1.0e-12
+    @test genetic_rescue_effect(0.25, 0.2).fitness_before ≈ exp(-3.145 * 0.25) atol = 1.0e-12
+    @test EcoEvoPVAModel(StochasticPVAModel(; survival = 0.8, fecundity = 0.3)).lethal_equivalents_survival ≈ 3.145 atol = 1.0e-12
+
     c_def = ParametricInbreedingCoupling()
-    @test c_def.lethal_equivalents_survival == LETHAL_EQUIVALENTS_JUVENILE
+    @test c_def.lethal_equivalents_survival ≈ haploid_lethal_equivalents(LETHAL_EQUIVALENTS_JUVENILE) atol = 1.0e-12
     @test c_def.affected_survival_stages === nothing
 
     c_hap = from_diploid_lethal_equivalents()

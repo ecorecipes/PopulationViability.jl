@@ -60,7 +60,7 @@ end
 
 Determine the smallest initial total population size ``N_{\\min}`` such that cumulative
 quasi-extinction probability over `horizon` time steps does not exceed `max_ext_prob`
-(e.g., Shaffer 1981: ``\\le 5\\%`` over 100 years).
+(e.g., ``\\le 5\\%`` over 100 years; cf. Shaffer 1981's classic 99% persistence over 1,000 years).
 
 - For mechanistic [`StochasticPVAModel`](@ref) and [`EcoEvoPVAModel`](@ref) models, uses
   monotone integer bisection under Common Random Numbers (`seed`) so stochastic evaluation

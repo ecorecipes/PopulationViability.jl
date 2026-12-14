@@ -190,7 +190,7 @@ md_table(["Strategy", "Recipient P(est)", "Source P_ext", "Metapop P_ext",
 ```
 
 Next we wrap the translocation decision under ecological uncertainty (uncertain post-release
-acclimation survival $p_{\text{acc}} \in [0.45, 0.90]$ and recipient catastrophe frequency)
+acclimation survival $p_{\text{acc}} \in [0.30, 0.85]$ and recipient catastrophe frequency)
 into a `TranslocationScenarioProblem` and solve it live in `DecisionAnalysis.jl`:
 
 ```{julia}
@@ -219,7 +219,7 @@ end
 
 tprob = TranslocationScenarioProblem(rec_model, (; p_acc_direct=0.55, rec_cat=0.03);
                                      source_model=src_model, source_n0=65, recipient_n0=0,
-                                     horizon=35, n_reps=60,
+                                     horizon=35, n_reps=2000,
                                      strategy_effect=recovery_strategy)
 
 rng_d = Xoshiro(77)
@@ -268,6 +268,42 @@ t2 = bar([String(a) for a in res_eu.actions], res_eu.scores; legend=false,
 
 png_figure(plot(t1, t2; layout=(1, 2), size=(880, 380)))
 ```
+
+Three features of Part 2 merit careful interpretation before acting on the decision table:
+
+1. **Source harvest risk vs. metapopulation insurance.** In the direct translocation table
+   above, harvesting 12 wild individuals per year for three years roughly triples the source
+   population's 40-year extinction risk (from `{julia} round(tr_none.source.final_extinction_prob; digits=3)`
+   under `no_release` to `{julia} round(tr_direct.source.final_extinction_prob; digits=3)`
+   under `wild_direct` and `wild_headstart`), even though establishing a second population
+   reduces overall metapopulation extinction risk from
+   `{julia} round(tr_none.metapopulation_extinction_prob[end]; digits=3)` to
+   `{julia} round(tr_direct.metapopulation_extinction_prob[end]; digits=3)` (`wild_direct`)
+   or `{julia} round(tr_hs.metapopulation_extinction_prob[end]; digits=3)` (`wild_headstart`).
+   Managers who weight source persistence separately from metapopulation persistence would
+   therefore view wild harvest more cautiously than a pure metapopulation-persistence utility
+   implies.
+2. **Illustrative cost weights drive the ranking.** The net-benefit objective
+   (`benefit_weight = 1.0`, `cost_weight = 0.5`) penalises the illustrative action costs
+   (`0.0`, `0.06`, `0.14`, `0.24`) by `0.00`, `0.03`, `0.07`, and `0.12` utility units.
+   Although `wild_headstart` and `ex_situ_headstart` achieve slightly higher metapopulation
+   persistence than `wild_direct`, those persistence gains are smaller than their assumed cost
+   penalties, placing `wild_direct` first on expected utility
+   (`{julia} round(res_eu.scores[2]; digits=4)` vs. `{julia} round(res_eu.scores[1]; digits=4)`
+   for `no_release`) while `wild_headstart` (`{julia} round(res_eu.scores[3]; digits=4)`) and
+   `ex_situ_headstart` (`{julia} round(res_eu.scores[4]; digits=4)`) trail behind.
+3. **Monte Carlo precision, robustness, and EVPI.** Because the expected-utility margin
+   between `wild_direct` and `no_release` is narrow
+   (`{julia} round(res_eu.scores[2] - res_eu.scores[1]; digits=4)` utility units), we use
+   `n_reps = 2000` replicates per state (Monte Carlo SE $\approx 0.004$ per state and
+   $\approx 0.001$ averaged across the 16 states) so the ranking is reproducible across random
+   seeds. Under this precision, `MaxExpectedUtility` selects `{julia} first_choice(res_eu)`,
+   whereas both worst-case criteria (`MinimaxRegret` and `Maximin`) choose
+   `{julia} first_choice(res_mm)` because in unfavourable states (low acclimation survival and
+   elevated catastrophe risk) wild harvest incurs cost and source risk without guaranteeing
+   recipient establishment. The Expected Value of Perfect Information is modest
+   (`EVPI` = `{julia} round(val_info; digits=4)`), comparable in scale to the narrow gap
+   between the top two options.
 
 ## 3. Fidelity certification via `ResilienceCore.CoarseningBound`
 
